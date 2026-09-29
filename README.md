@@ -2,6 +2,8 @@
 
 > **A cutting-edge GovTech solution ensuring digital authenticity and operational security.**
 
+🌍 **Live Platform:** [https://satyapraman.vercel.app/](https://satyapraman.vercel.app/)
+
 Satyapraman bridges the gap between digital verification and real-world operations. Built for the Smart India Hackathon (SIH26231), it features a highly secure Android application and a modern Next.js dashboard, seamlessly integrated to deliver robust, tamper-proof identity validation and monitoring.
 
 ---
