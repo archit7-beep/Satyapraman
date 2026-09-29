@@ -609,7 +609,7 @@ private fun SensorBadge(
         Text(
             text = value,
             fontSize = 10.sp,
-            color = if (isWarning) warningColor else SatyapramanTheme.colors.TextPrimary,
+            color = if (isWarning) warningColor else SatyapramanTheme.colors.EmeraldGreen,
             fontWeight = FontWeight.Bold,
             fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
