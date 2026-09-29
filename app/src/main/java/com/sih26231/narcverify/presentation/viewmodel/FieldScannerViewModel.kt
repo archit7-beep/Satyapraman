@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import java.io.ByteArrayOutputStream
+import android.net.Uri
 
 /**
  * Central ViewModel for the NarcVerify field scanning pipeline.
@@ -46,6 +47,7 @@ class FieldScannerViewModel(application: Application) : AndroidViewModel(applica
     private val opticalAnalyzer = OpticalAnalyzer()
     private val cielabClassifier = CielabClassifier()
     private val pdfGenerator = SeizureDossierPdfGenerator(application)
+    private val videoAnalyzer by lazy { com.sih26231.narcverify.domain.colorimetry.VideoKineticAnalyzer(application) }
 
     // ── UI State ────────────────────────────────────────
     private val _uiState = MutableStateFlow(NarcVerifyUiState())
@@ -260,6 +262,69 @@ class FieldScannerViewModel(application: Application) : AndroidViewModel(applica
                 "(ΔE=${result.deltaE}, confidence=${result.confidenceScore})")
     }
 
+    /**
+     * Processes an offline video file using VideoKineticAnalyzer.
+     */
+    fun processVideo(uri: Uri) {
+        _uiState.update {
+            it.copy(
+                isVideoProcessing = true,
+                videoProgressMessage = "Extracting frames...",
+                videoProcessingProgress = 0f,
+                kineticSamples = emptyList(),
+                kineticTimestamps = emptyList(),
+                videoDeltaEHistory = emptyList(),
+                currentResult = null,
+                currentVideoPreview = null
+            )
+        }
+
+        viewModelScope.launch(Dispatchers.Default) {
+            videoAnalyzer.analyzeVideo(uri).collect { progress ->
+                if (progress.error != null) {
+                    _uiState.update { it.copy(isVideoProcessing = false, errorMessage = progress.error) }
+                    return@collect
+                }
+                
+                if (progress.isComplete) {
+                    val state = _uiState.value
+                    if (state.kineticSamples.isNotEmpty()) {
+                        classifyReaction(state.kineticSamples, state.kineticTimestamps)
+                    }
+                    _uiState.update { it.copy(isVideoProcessing = false) }
+                } else {
+                    val currentSamples = _uiState.value.kineticSamples.toMutableList()
+                    val currentTimestamps = _uiState.value.kineticTimestamps.toMutableList()
+                    
+                    if (progress.labColor != null) {
+                        currentSamples.add(progress.labColor)
+                        currentTimestamps.add(progress.timestampMs)
+                    }
+
+                    // Compute current dE/dt relative to t=0
+                    val deltaEHistory = mutableListOf<Double>()
+                    if (currentSamples.isNotEmpty()) {
+                        val firstLab = currentSamples.first()
+                        for (lab in currentSamples) {
+                            deltaEHistory.add(CielabClassifier.ciede2000(firstLab, lab))
+                        }
+                    }
+
+                    _uiState.update {
+                        it.copy(
+                            kineticSamples = currentSamples,
+                            kineticTimestamps = currentTimestamps,
+                            videoProcessingProgress = progress.currentFrame.toFloat() / progress.totalFrames,
+                            videoProgressMessage = "Extracting frames: ${progress.currentFrame} / ${progress.totalFrames}",
+                            currentVideoPreview = progress.previewBitmap,
+                            videoDeltaEHistory = deltaEHistory
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     // ═══════════════════════════════════════════════════
     // EVIDENCE SEALING & PERSISTENCE
     // ═══════════════════════════════════════════════════
@@ -464,6 +529,13 @@ data class NarcVerifyUiState(
     val lastSavedSeizure: SeizureEntity? = null,
     val lastPdfPath: String? = null,
     val isSavingRecord: Boolean = false,
+
+    // Video Processing
+    val isVideoProcessing: Boolean = false,
+    val videoProgressMessage: String? = null,
+    val videoProcessingProgress: Float = 0f,
+    val currentVideoPreview: Bitmap? = null,
+    val videoDeltaEHistory: List<Double> = emptyList(),
 
     // General
     val errorMessage: String? = null

@@ -41,6 +41,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -83,6 +84,15 @@ fun CameraScannerScreen(
     }
 
     val fusedLocationClient = remember { LocationServices.getFusedLocationProviderClient(context) }
+
+    val videoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+        onResult = { uri ->
+            if (uri != null) {
+                viewModel.processVideo(uri)
+            }
+        }
+    )
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -459,36 +469,68 @@ fun CameraScannerScreen(
                 label = "scale"
             )
 
-            Button(
-                onClick = {
-                    if (uiState.isScanning) {
-                        viewModel.stopScanning()
-                    } else {
-                        viewModel.startScanning()
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth(0.8f)
-                    .height(56.dp)
-                    .scale(pulseScale),
-                shape = RoundedCornerShape(4.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = captureButtonColor,
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = if (uiState.isScanning) Icons.Filled.Stop else Icons.Filled.CameraAlt,
-                    contentDescription = if (uiState.isScanning) "Stop" else "Capture",
-                    tint = SatyapramanTheme.colors.DarkNavy,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = if (uiState.isScanning) "ABORT SCAN" else "TRIGGER DIFFERENTIAL STROBE",
-                    fontWeight = FontWeight.Bold,
-                    color = SatyapramanTheme.colors.DarkNavy,
-                    letterSpacing = 0.5.sp
-                )
+                // Spacer for symmetry
+                Spacer(modifier = Modifier.weight(1f))
+
+                Button(
+                    onClick = {
+                        if (uiState.isScanning) {
+                            viewModel.stopScanning()
+                        } else {
+                            viewModel.startScanning()
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth(0.8f) // It's in a weight(1f) ? No, it's in a Row without weight
+                        .weight(3f)
+                        .height(56.dp)
+                        .scale(pulseScale),
+                    shape = RoundedCornerShape(4.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = captureButtonColor,
+                    )
+                ) {
+                    Icon(
+                        imageVector = if (uiState.isScanning) Icons.Filled.Stop else Icons.Filled.CameraAlt,
+                        contentDescription = if (uiState.isScanning) "Stop" else "Capture",
+                        tint = SatyapramanTheme.colors.DarkNavy,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (uiState.isScanning) "ABORT SCAN" else "TRIGGER DIFFERENTIAL STROBE",
+                        fontWeight = FontWeight.Bold,
+                        color = SatyapramanTheme.colors.DarkNavy,
+                        letterSpacing = 0.5.sp,
+                        fontSize = 11.sp
+                    )
+                }
+
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    if (!uiState.isScanning) {
+                        IconButton(
+                            onClick = {
+                                videoPickerLauncher.launch(
+                                    androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
+                                )
+                            },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .background(Color.Black.copy(alpha = 0.6f), CircleShape)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.VideoLibrary,
+                                contentDescription = "Import Video",
+                                tint = SatyapramanTheme.colors.ElectricBlue
+                            )
+                        }
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -500,6 +542,74 @@ fun CameraScannerScreen(
                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                 letterSpacing = 0.5.sp
             )
+        }
+        
+        // ── Video Processing Modal ───────────────────────
+        if (uiState.isVideoProcessing) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.85f))
+                    .padding(32.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(SatyapramanTheme.colors.CardSurface, RoundedCornerShape(16.dp))
+                        .padding(24.dp)
+                ) {
+                    Text(
+                        text = "ANALYZING VIDEO KINETICS",
+                        color = SatyapramanTheme.colors.ElectricBlue,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        letterSpacing = 1.sp
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    
+                    uiState.currentVideoPreview?.let { bitmap ->
+                        androidx.compose.foundation.Image(
+                            bitmap = bitmap.asImageBitmap(),
+                            contentDescription = "Video Frame",
+                            modifier = Modifier
+                                .size(160.dp)
+                                .clip(RoundedCornerShape(8.dp)),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
+
+                    LinearProgressIndicator(
+                        progress = { uiState.videoProcessingProgress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp),
+                        color = SatyapramanTheme.colors.EmeraldGreen,
+                        trackColor = SatyapramanTheme.colors.BorderSubtle
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    
+                    Text(
+                        text = uiState.videoProgressMessage ?: "",
+                        color = SatyapramanTheme.colors.TextSecondary,
+                        fontSize = 11.sp,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
+                    )
+                    
+                    if (uiState.videoDeltaEHistory.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = "Live dE/dt: ${String.format("%.2f", uiState.videoDeltaEHistory.last())}",
+                            color = SatyapramanTheme.colors.SignalAmber,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
+                        )
+                    }
+                }
+            }
         }
     }
 }

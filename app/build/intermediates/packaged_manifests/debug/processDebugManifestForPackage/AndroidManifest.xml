@@ -68,6 +68,7 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
+        android:testOnly="true"
         android:theme="@style/Theme.NarcVerify" >
         <activity
             android:name="com.sih26231.narcverify.presentation.MainActivity"
