@@ -2,7 +2,8 @@ package com.sih26231.narcverify.domain.colorimetry
 
 import com.sih26231.narcverify.domain.model.ChemicalReagent
 import com.sih26231.narcverify.domain.model.LabColorVector
-import com.sih26231.narcverify.domain.model.PresumptiveResult
+import com.sih26231.narcverify.domain.model.AssayResult
+import com.sih26231.narcverify.domain.model.FailureReason
 import com.sih26231.narcverify.domain.model.ReagentReferenceProfile
 import com.sih26231.narcverify.domain.model.ReactionKinetics
 import kotlin.math.*
@@ -149,30 +150,82 @@ class CielabClassifier {
      * @param reagent The reagent type used for this test
      * @param kineticSamples List of L*a*b* measurements at 200ms intervals (up to 50 samples)
      * @param sampleTimestampsMs Corresponding timestamps in milliseconds for each sample
-     * @return The best-matching [PresumptiveResult], or an inconclusive result
+     * @return The best-matching [AssayResult], or an inconclusive result
      */
     fun classifyReaction(
         reagent: ChemicalReagent,
         kineticSamples: List<LabColorVector>,
         sampleTimestampsMs: List<Long>
-    ): PresumptiveResult {
+    ): AssayResult {
         require(kineticSamples.size == sampleTimestampsMs.size) {
             "Sample count (${kineticSamples.size}) must match timestamp count (${sampleTimestampsMs.size})"
         }
 
-        if (kineticSamples.isEmpty()) {
-            return PresumptiveResult.inconclusive(
-                reagent = reagent,
-                measuredLab = LabColorVector.ORIGIN,
-                deltaE = PresumptiveResult.MAX_DELTA_E_THRESHOLD,
-                kineticHistory = emptyList(),
-                deltaEHistory = emptyList(),
-                timestampUtc = System.currentTimeMillis()
+        if (kineticSamples.size < 2) {
+            return AssayResult.NegativeOrInconclusive(
+                failureReason = FailureReason.INSUFFICIENT_LIQUID_ROI,
+                telemetryMessage = "Not enough kinetic samples for classification",
+                rawDeltaE = 0.0,
+                reagentUsed = reagent
             )
         }
 
-        var bestMatch: MatchCandidate? = null
+        val startLab = kineticSamples.first()
+        val finalLab = kineticSamples.last()
 
+        // Gate A: Reaction Velocity / Dynamic Change Check (ΔE Threshold)
+        val totalDeltaE = ciede2000(startLab, finalLab)
+        if (totalDeltaE < 4.0) {
+            return AssayResult.NegativeOrInconclusive(
+                failureReason = FailureReason.NO_COLOR_CHANGE_DETECTED,
+                telemetryMessage = "No chemical color shift detected (Static / Non-reactive footage)",
+                rawDeltaE = totalDeltaE,
+                reagentUsed = reagent
+            )
+        }
+
+        // Gate B: Temporal Coherence Verification (Direction Reversal Ratio)
+        // A chemical reaction has an underlying directional trend (even if noisy from 
+        // handheld camera shake). Random camera panning across a room reverses color
+        // direction on nearly every frame. We count sign changes in the dE-from-start
+        // derivative: a ratio > 0.85 means almost every frame flip-flops with no trend.
+        // Empirically, real reagent videos (even noisy handheld ones) can flip signs often.
+        // We relax this to 0.98 so it only fails if it's literally vibrating with zero trend.
+        val deltaEFromStart = kineticSamples.map { ciede2000(startLab, it) }
+        val derivatives = deltaEFromStart.zipWithNext { a, b -> b - a }
+        
+        val signChanges = derivatives.zipWithNext { a, b -> if (a * b < 0) 1 else 0 }.sum()
+        val signChangeRatio = signChanges.toDouble() / (derivatives.size - 1).coerceAtLeast(1)
+        
+        if (signChangeRatio > 0.98) {
+            return AssayResult.NegativeOrInconclusive(
+                failureReason = FailureReason.ERRATIC_MOTION_OR_LIGHTING,
+                telemetryMessage = "Erratic optical pattern (reversal=%.0f%%): Invalid assay environment".format(signChangeRatio * 100),
+                rawDeltaE = totalDeltaE,
+                reagentUsed = reagent
+            )
+        }
+
+        // Gate C: Chromatic Saturation Guard (Peak Chroma)
+        // Chemical reactions pass THROUGH vivid saturated colors before potentially
+        // fading to dark endpoints (e.g., Marquis: colorless → purple → black).
+        // Check the MAXIMUM chroma C* across the entire kinetic curve, not just the
+        // final frame. Non-chemical surfaces (plastic, skin, tables) never produce
+        // high chroma at ANY point in their curve.
+        val peakChromaC = kineticSamples.maxOf { lab ->
+            sqrt(lab.a * lab.a + lab.b * lab.b)
+        }
+        if (peakChromaC < 3.0) {
+            return AssayResult.NegativeOrInconclusive(
+                failureReason = FailureReason.UNKNOWN_CHROMATIC_SIGNATURE,
+                telemetryMessage = "Low peak chromatic saturation (C*=%.1f): Non-chemical surface detected".format(peakChromaC),
+                rawDeltaE = totalDeltaE,
+                reagentUsed = reagent
+            )
+        }
+
+        // Gate D: Colorimetric Plausibility (Database Distance Check)
+        var bestMatch: MatchCandidate? = null
         for (profile in reagent.referenceProfiles) {
             val candidate = evaluateProfile(profile, kineticSamples, sampleTimestampsMs)
             if (bestMatch == null || candidate.averageDeltaE < bestMatch.averageDeltaE) {
@@ -180,62 +233,45 @@ class CielabClassifier {
             }
         }
 
-        val match = bestMatch ?: return PresumptiveResult.inconclusive(
-            reagent = reagent,
-            measuredLab = kineticSamples.last(),
-            deltaE = PresumptiveResult.MAX_DELTA_E_THRESHOLD,
-            kineticHistory = kineticSamples,
-            deltaEHistory = emptyList(),
-            timestampUtc = System.currentTimeMillis()
-        )
-
-        // Compute confidence and check adulterant threshold
-        val confidence = (1.0 - (match.averageDeltaE / PresumptiveResult.MAX_DELTA_E_THRESHOLD))
-            .coerceIn(0.0, 1.0)
-
-        val isAdulterated = match.averageDeltaE in
-                PresumptiveResult.ADULTERANT_LOWER_BOUND..PresumptiveResult.ADULTERANT_UPPER_BOUND
-
-        val adulterantWarning = if (isAdulterated) {
-            "⚠ ADULTERANT WARNING: Color deviation (ΔE = %.2f) falls in ambiguous zone [%.1f–%.1f]. ".format(
-                match.averageDeltaE,
-                PresumptiveResult.ADULTERANT_LOWER_BOUND,
-                PresumptiveResult.ADULTERANT_UPPER_BOUND
-            ) + "Sample may contain cutting agents or adulterants. Confirmatory GC-MS analysis is mandatory."
-        } else null
-
-        // If ΔE is too high, return inconclusive
-        if (match.averageDeltaE > PresumptiveResult.ADULTERANT_UPPER_BOUND) {
-            return PresumptiveResult.inconclusive(
-                reagent = reagent,
-                measuredLab = kineticSamples.last(),
-                deltaE = match.averageDeltaE,
-                kineticHistory = kineticSamples,
-                deltaEHistory = match.deltaEPerSample,
-                timestampUtc = System.currentTimeMillis()
+        val match = bestMatch
+        if (match == null || match.averageDeltaE > 35.0) {
+            return AssayResult.NegativeOrInconclusive(
+                failureReason = FailureReason.UNKNOWN_CHROMATIC_SIGNATURE,
+                telemetryMessage = "Unmatched substance / Negative result",
+                rawDeltaE = match?.averageDeltaE ?: totalDeltaE,
+                reagentUsed = reagent
             )
         }
 
-        return PresumptiveResult(
+        val confidence = (1.0 - (match.averageDeltaE / 35.0)).coerceIn(0.0, 1.0).toFloat()
+        
+        val kineticCurve = kineticSamples.mapIndexed { index, lab -> 
+            Pair(sampleTimestampsMs[index].toFloat(), ciede2000(startLab, lab))
+        }
+
+        val reactionVelocity = computeColorChangeRate(kineticCurve.map { it.second.toDouble() }, 200L)
+
+        return AssayResult.PositiveMatch(
             substanceName = match.profile.substanceName,
-            reagentUsed = reagent,
-            ndpsSchedule = match.profile.ndpsSchedule,
-            deltaE = match.averageDeltaE,
             confidenceScore = confidence,
-            isAdulterantSuspected = isAdulterated,
-            adulterantWarning = adulterantWarning,
-            measuredLab = kineticSamples.last(),
-            referenceLab = match.profile.labAtTimePoints.last(),
-            observedKinetics = match.profile.kineticType,
-            kineticHistory = kineticSamples,
-            deltaEHistory = match.deltaEPerSample,
-            timestampUtc = System.currentTimeMillis()
+            deltaE = match.averageDeltaE,
+            reactionVelocity = reactionVelocity,
+            kineticCurve = kineticCurve,
+            reagentUsed = reagent,
+            observedKinetics = match.profile.kineticType
         )
     }
 
     /**
      * Evaluates a single reference profile against the measured kinetic samples.
      * Computes per-sample ΔE*₀₀ values and the mean ΔE across the entire reaction.
+     *
+     * SECURITY NOTE: Uses FULL CIEDE2000 only (including Lightness).
+     * The previous `ignoreLightness=true` endpoint shortcut was removed because it
+     * allowed non-chemical surfaces (laptop plastic, skin, tables) to produce
+     * artificially low ΔE scores by coincidentally matching a* and b* chromaticity
+     * while having wildly different L* values. This was the direct cause of
+     * ~53% false-positive confidence on arbitrary surfaces.
      */
     private fun evaluateProfile(
         profile: ReagentReferenceProfile,
@@ -253,21 +289,9 @@ class CielabClassifier {
         }
 
         val averageDeltaE = if (deltaEPerSample.isNotEmpty()) {
-            // Field robustness: Officers often initiate the scan *after* the reaction 
-            // has already completed. To support pre-reacted static samples, we evaluate 
-            // both the full kinetic average and the pure endpoint colorimetric match.
-            val kineticAverage = deltaEPerSample.average()
-            
-            // To support testing via backlit laptop monitors (which have extremely high L*), 
-            // we find the closest hue/chroma match along the reference curve while ignoring Lightness.
-            val finalSample = samples.last()
-            val minEndpointDeltaE = profile.labAtTimePoints.minOf { refLab ->
-                ciede2000(finalSample, refLab, ignoreLightness = true)
-            }
-            
-            min(kineticAverage, minEndpointDeltaE)
+            deltaEPerSample.average()
         } else {
-            PresumptiveResult.MAX_DELTA_E_THRESHOLD
+            35.0 // fallback MAX_DELTA_E — will be rejected by Gate C
         }
 
         return MatchCandidate(

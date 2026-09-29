@@ -14,7 +14,8 @@ import com.sih26231.narcverify.domain.colorimetry.CielabClassifier
 import com.sih26231.narcverify.domain.colorimetry.OpticalAnalyzer
 import com.sih26231.narcverify.domain.model.ChemicalReagent
 import com.sih26231.narcverify.domain.model.LabColorVector
-import com.sih26231.narcverify.domain.model.PresumptiveResult
+import com.sih26231.narcverify.domain.model.AssayResult
+import com.sih26231.narcverify.domain.model.FailureReason
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -244,22 +245,35 @@ class FieldScannerViewModel(application: Application) : AndroidViewModel(applica
     ) {
         val reagent = _uiState.value.selectedReagent ?: return
 
-        val result = cielabClassifier.classifyReaction(
-            reagent = reagent,
-            kineticSamples = samples,
-            sampleTimestampsMs = timestamps
-        )
+        // Run the offline colorimetric classification
+        viewModelScope.launch(Dispatchers.Default) {
+            val result = cielabClassifier.classifyReaction(reagent, samples, timestamps)
+            
+            _uiState.update {
+                it.copy(
+                    isScanning = false,
+                    currentResult = result,
+                    kineticProgress = 1f
+                )
+            }
+        }
+    }
 
+    private fun handleApiError(message: String) {
+        val fallbackResult = AssayResult.NegativeOrInconclusive(
+            failureReason = FailureReason.UNKNOWN_CHROMATIC_SIGNATURE,
+            telemetryMessage = "API Failure: $message",
+            rawDeltaE = 0.0,
+            reagentUsed = _uiState.value.selectedReagent ?: ChemicalReagent.MARQUIS
+        )
+        
         _uiState.update {
             it.copy(
                 isScanning = false,
-                currentResult = result,
+                currentResult = fallbackResult,
                 kineticProgress = 1f
             )
         }
-
-        Log.i(TAG, "Classification complete: ${result.substanceName} " +
-                "(ΔE=${result.deltaE}, confidence=${result.confidenceScore})")
     }
 
     /**
@@ -361,6 +375,10 @@ class FieldScannerViewModel(application: Application) : AndroidViewModel(applica
                 val imageSha256 = keystoreManager.computeSha256Hex(imageBytes)
 
                 // Build signing metadata
+                val isPositive = result is AssayResult.PositiveMatch
+                val matchResult = result as? AssayResult.PositiveMatch
+                val negResult = result as? AssayResult.NegativeOrInconclusive
+
                 val metadata = mapOf(
                     "seizure_timestamp_utc" to System.currentTimeMillis(),
                     "officer_badge_id" to state.officerBadgeId,
@@ -368,9 +386,9 @@ class FieldScannerViewModel(application: Application) : AndroidViewModel(applica
                     "gps_lat" to state.gpsLatitude,
                     "gps_lon" to state.gpsLongitude,
                     "reagent" to reagent.name,
-                    "result" to result.substanceName,
-                    "delta_e" to result.deltaE,
-                    "confidence" to result.confidenceScore,
+                    "result" to (matchResult?.substanceName ?: negResult?.failureReason?.name ?: "UNKNOWN"),
+                    "delta_e" to (matchResult?.deltaE ?: negResult?.rawDeltaE ?: 0.0),
+                    "confidence" to (matchResult?.confidenceScore ?: 0f),
                     "device_model" to android.os.Build.MODEL
                 )
 
@@ -380,19 +398,28 @@ class FieldScannerViewModel(application: Application) : AndroidViewModel(applica
 
                 // Serialize kinetic history to JSON
                 val kineticJson = JSONArray().apply {
-                    result.kineticHistory.forEach { lab ->
+                    state.kineticSamples.forEach { lab ->
                         put(JSONArray().apply {
                             put(lab.l); put(lab.a); put(lab.b)
                         })
                     }
                 }.toString()
 
+                val startLab = state.kineticSamples.firstOrNull() ?: LabColorVector.ORIGIN
+                val deltaEList = state.kineticSamples.map { CielabClassifier.ciede2000(startLab, it) }
                 val deltaEJson = JSONArray().apply {
-                    result.deltaEHistory.forEach { put(it) }
+                    deltaEList.forEach { put(it) }
                 }.toString()
 
                 // Save raw image to internal storage
                 val imageFile = saveImageToInternal(imageBytes, imageSha256)
+
+                val isAdulterated = matchResult != null && matchResult.deltaE in 6.0..11.0
+                val adulterantWarning = if (isAdulterated) {
+                    "⚠ ADULTERANT WARNING: Color deviation falls in ambiguous zone. Sample may contain adulterants."
+                } else if (negResult != null) {
+                    negResult.telemetryMessage
+                } else null
 
                 // Create and persist the seizure entity
                 val entity = SeizureEntity(
@@ -412,13 +439,13 @@ class FieldScannerViewModel(application: Application) : AndroidViewModel(applica
                     reagentType = reagent.displayName,
                     rawImageSha256 = imageSha256,
                     rawImagePath = imageFile?.absolutePath ?: "",
-                    cielabL = result.measuredLab.l.toFloat(),
-                    cielabA = result.measuredLab.a.toFloat(),
-                    cielabB = result.measuredLab.b.toFloat(),
-                    deltaEReference = result.deltaE.toFloat(),
-                    presumptiveResult = result.substanceName,
-                    confidenceScore = result.confidenceScore.toFloat(),
-                    adulterantFlags = result.adulterantWarning,
+                    cielabL = state.currentLabColor?.l?.toFloat() ?: 0f,
+                    cielabA = state.currentLabColor?.a?.toFloat() ?: 0f,
+                    cielabB = state.currentLabColor?.b?.toFloat() ?: 0f,
+                    deltaEReference = (matchResult?.deltaE ?: negResult?.rawDeltaE ?: 0.0).toFloat(),
+                    presumptiveResult = matchResult?.substanceName ?: negResult?.failureReason?.name ?: "UNKNOWN",
+                    confidenceScore = matchResult?.confidenceScore ?: 0f,
+                    adulterantFlags = adulterantWarning,
                     kineticHistoryJson = kineticJson,
                     deltaEHistoryJson = deltaEJson,
                     ecdsaSignature = signature,
@@ -523,7 +550,7 @@ data class NarcVerifyUiState(
     val qualityWarning: String? = null,
 
     // Result
-    val currentResult: PresumptiveResult? = null,
+    val currentResult: AssayResult? = null,
 
     // Persistence
     val lastSavedSeizure: SeizureEntity? = null,

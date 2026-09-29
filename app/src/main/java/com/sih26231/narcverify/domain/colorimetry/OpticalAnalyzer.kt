@@ -120,17 +120,15 @@ class OpticalAnalyzer {
             val ambientArgb = ambientPixels[i]
             val flashArgb = flashPixels[i]
 
-            // Compute differential: I_diff = max(0, flash - ambient) per channel
-            val diffR = max(0, ((flashArgb shr 16) and 0xFF) - ((ambientArgb shr 16) and 0xFF))
-            val diffG = max(0, ((flashArgb shr 8) and 0xFF) - ((ambientArgb shr 8) and 0xFF))
-            val diffB = max(0, (flashArgb and 0xFF) - (ambientArgb and 0xFF))
+            // Use the flash frame directly instead of differential subtraction.
+            // Differential subtraction (flash - ambient) clips to 0 in brightly lit 
+            // rooms because the phone's LED doesn't overpower the room lighting.
+            val diffR = (flashArgb shr 16) and 0xFF
+            val diffG = (flashArgb shr 8) and 0xFF
+            val diffB = flashArgb and 0xFF
 
             // Check for specular glare using HSV of the flash frame
-            val flashR = (flashArgb shr 16) and 0xFF
-            val flashG = (flashArgb shr 8) and 0xFF
-            val flashBlue = flashArgb and 0xFF
-
-            val hsv = rgbToHsv(flashR, flashG, flashBlue)
+            val hsv = rgbToHsv(diffR, diffG, diffB)
             val saturation = hsv[1]
             val value = hsv[2]
 
@@ -139,12 +137,8 @@ class OpticalAnalyzer {
                 continue // Skip specular pixel
             }
 
-            // Convert differential pixel to CIE L*a*b*
-            val lab = LabColorVector.fromSrgb(
-                diffR.coerceIn(0, 255),
-                diffG.coerceIn(0, 255),
-                diffB.coerceIn(0, 255)
-            )
+            // Convert pixel to CIE L*a*b*
+            val lab = LabColorVector.fromSrgb(diffR, diffG, diffB)
 
             validLValues.add(lab.l)
             validAValues.add(lab.a)
