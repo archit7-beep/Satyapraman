@@ -55,5 +55,5 @@ You can download the APK directly from our web dashboard hero section.
 ---
 
 <div align="center">
-  <i>Developed for Smart India Hackathon (SIH) 2024.</i>
+  <i>Developed for Smart India Hackathon (SIH) 2026.</i>
 </div>
