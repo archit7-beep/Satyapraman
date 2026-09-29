@@ -1,0 +1,242 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "c8fb25f1429f9903d5173f653f693947",
+    "entities": [
+      {
+        "tableName": "seizure_records",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`seizureId` TEXT NOT NULL, `officerBadgeId` TEXT NOT NULL, `officerFullName` TEXT NOT NULL, `stationCode` TEXT NOT NULL, `caseDiaryRef` TEXT NOT NULL, `gnssLatitude` REAL NOT NULL, `gnssLongitude` REAL NOT NULL, `gnssAltitude` REAL, `gnssAccuracy` REAL NOT NULL, `networkTimestampUtc` INTEGER NOT NULL, `deviceTimestampLocal` INTEGER NOT NULL, `ambientLux` REAL, `deviceImeiHash` TEXT NOT NULL, `deviceModel` TEXT NOT NULL, `reagentType` TEXT NOT NULL, `rawImageSha256` TEXT NOT NULL, `rawImagePath` TEXT NOT NULL, `cielabL` REAL NOT NULL, `cielabA` REAL NOT NULL, `cielabB` REAL NOT NULL, `deltaEReference` REAL NOT NULL, `presumptiveResult` TEXT NOT NULL, `confidenceScore` REAL NOT NULL, `adulterantFlags` TEXT, `kineticHistoryJson` TEXT NOT NULL, `deltaEHistoryJson` TEXT NOT NULL, `ecdsaSignature` TEXT NOT NULL, `publicKeyHex` TEXT NOT NULL, `createdAtUtc` INTEGER NOT NULL, `isPdfExported` INTEGER NOT NULL, `pdfExportPath` TEXT, PRIMARY KEY(`seizureId`))",
+        "fields": [
+          {
+            "fieldPath": "seizureId",
+            "columnName": "seizureId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "officerBadgeId",
+            "columnName": "officerBadgeId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "officerFullName",
+            "columnName": "officerFullName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stationCode",
+            "columnName": "stationCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "caseDiaryRef",
+            "columnName": "caseDiaryRef",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gnssLatitude",
+            "columnName": "gnssLatitude",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gnssLongitude",
+            "columnName": "gnssLongitude",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gnssAltitude",
+            "columnName": "gnssAltitude",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "gnssAccuracy",
+            "columnName": "gnssAccuracy",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "networkTimestampUtc",
+            "columnName": "networkTimestampUtc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deviceTimestampLocal",
+            "columnName": "deviceTimestampLocal",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ambientLux",
+            "columnName": "ambientLux",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "deviceImeiHash",
+            "columnName": "deviceImeiHash",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deviceModel",
+            "columnName": "deviceModel",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reagentType",
+            "columnName": "reagentType",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rawImageSha256",
+            "columnName": "rawImageSha256",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rawImagePath",
+            "columnName": "rawImagePath",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cielabL",
+            "columnName": "cielabL",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cielabA",
+            "columnName": "cielabA",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cielabB",
+            "columnName": "cielabB",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deltaEReference",
+            "columnName": "deltaEReference",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "presumptiveResult",
+            "columnName": "presumptiveResult",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "confidenceScore",
+            "columnName": "confidenceScore",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "adulterantFlags",
+            "columnName": "adulterantFlags",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "kineticHistoryJson",
+            "columnName": "kineticHistoryJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deltaEHistoryJson",
+            "columnName": "deltaEHistoryJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ecdsaSignature",
+            "columnName": "ecdsaSignature",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "publicKeyHex",
+            "columnName": "publicKeyHex",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtUtc",
+            "columnName": "createdAtUtc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isPdfExported",
+            "columnName": "isPdfExported",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pdfExportPath",
+            "columnName": "pdfExportPath",
+            "affinity": "TEXT",
+            "notNull": false
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "seizureId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_seizure_records_caseDiaryRef",
+            "unique": false,
+            "columnNames": [
+              "caseDiaryRef"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_seizure_records_caseDiaryRef` ON `${TABLE_NAME}` (`caseDiaryRef`)"
+          },
+          {
+            "name": "index_seizure_records_officerBadgeId",
+            "unique": false,
+            "columnNames": [
+              "officerBadgeId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_seizure_records_officerBadgeId` ON `${TABLE_NAME}` (`officerBadgeId`)"
+          },
+          {
+            "name": "index_seizure_records_createdAtUtc",
+            "unique": false,
+            "columnNames": [
+              "createdAtUtc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_seizure_records_createdAtUtc` ON `${TABLE_NAME}` (`createdAtUtc`)"
+          }
+        ],
+        "foreignKeys": []
+      }
+    ],
+    "views": [],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c8fb25f1429f9903d5173f653f693947')"
+    ]
+  }
+}
