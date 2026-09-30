@@ -1,7 +1,25 @@
 import { Download, ShieldCheck } from "lucide-react";
-import Image from "next/image";
+import fs from "fs";
+import path from "path";
 
 export default function Hero() {
+  let fileSizeMB = "28.0";
+  try {
+    const filePath = path.join(process.cwd(), "public", "satyapraman-release.apk");
+    const stats = fs.statSync(filePath);
+    fileSizeMB = (stats.size / (1024 * 1024)).toFixed(1);
+  } catch (e) {}
+
+  let version = "1.0.0-sih";
+  try {
+    const gradlePath = path.join(process.cwd(), "..", "app", "build.gradle.kts");
+    if (fs.existsSync(gradlePath)) {
+      const content = fs.readFileSync(gradlePath, "utf-8");
+      const match = content.match(/versionName\s*=\s*"([^"]+)"/);
+      if (match && match[1]) version = match[1];
+    }
+  } catch (e) {}
+
   return (
     <section className="min-h-screen flex flex-col items-center justify-center pt-20 pb-16 px-4 relative overflow-hidden text-center">
       
@@ -39,7 +57,7 @@ export default function Hero() {
           <Download size={24} className="group-hover:-translate-y-1 transition-transform" />
           <div className="flex flex-col text-left">
             <span className="text-lg">Download Android APK</span>
-            <span className="text-[11px] font-mono opacity-80 uppercase tracking-widest">Version 1.0.0 (34 MB)</span>
+            <span className="text-[11px] font-mono opacity-80 uppercase tracking-widest">Version {version} ({fileSizeMB} MB)</span>
           </div>
         </a>
         <div className="flex items-center gap-4 mt-6 text-xs font-mono text-slate-500 tracking-widest uppercase">
