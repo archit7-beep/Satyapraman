@@ -193,9 +193,7 @@ fun CameraScannerScreen(
     }
 
     LaunchedEffect(isFlashOn, cameraControl) {
-        cameraControl?.cameraInfo?.hasFlashUnit()?.let {
-            cameraControl?.enableTorch(isFlashOn)
-        }
+        cameraControl?.enableTorch(isFlashOn)
     }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
