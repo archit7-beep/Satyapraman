@@ -2,7 +2,9 @@ package com.sih26231.narcverify.presentation.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Divider
+import androidx.compose.foundation.background
+import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,9 +23,12 @@ fun BilateralHeader(
     modifier: Modifier = Modifier,
     compact: Boolean = false
 ) {
-    val logoHeight = if (compact) 36.dp else 48.dp
+    val logoHeight = if (compact) 32.dp else 40.dp
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = SatyapramanTheme.colors.DarkNavy
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -41,44 +46,46 @@ fun BilateralHeader(
             // Center Typography
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
             ) {
                 Text(
-                    text = "GOVERNMENT OF INDIA • MINISTRY OF HOME AFFAIRS",
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
+                    text = "MINISTRY OF HOME AFFAIRS • GOVT OF INDIA",
+                    fontSize = 7.sp,
+                    fontWeight = FontWeight.Medium,
                     color = SatyapramanTheme.colors.TextTertiary,
-                    letterSpacing = 1.2.sp
+                    letterSpacing = 0.5.sp,
+                    maxLines = 1
                 )
                 Text(
                     text = "NARCOTICS CONTROL BUREAU",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = SatyapramanTheme.colors.TextPrimary,
-                    letterSpacing = 1.5.sp
+                    letterSpacing = 0.5.sp,
+                    maxLines = 1
                 )
                 Text(
-                    text = "SATYAPRAMAN FIELD UNIT",
+                    text = "SATYAPRAMAN FIELD SYSTEM",
                     fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = SatyapramanTheme.colors.SignalAmber,
-                    fontFamily = FontFamily.Monospace,
-                    letterSpacing = 1.sp
+                    letterSpacing = 0.5.sp
                 )
             }
 
-            // Right: Satyapraman Emblem
-            Image(
-                painter = painterResource(id = R.drawable.ic_satyapraman_logo),
-                contentDescription = "Satyapraman Emblem",
-                modifier = Modifier.height(logoHeight)
-            )
+            // Right: Satyapraman Emblem inside a white square box
+            Box(
+                modifier = Modifier
+                    .size(logoHeight)
+                    .background(Color.White),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_satyapraman_logo),
+                    contentDescription = "Satyapraman Emblem",
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         }
-
-        // Bottom Divider
-        androidx.compose.material3.HorizontalDivider(
-            thickness = 1.dp,
-            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-        )
     }
 }

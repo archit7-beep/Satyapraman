@@ -84,22 +84,10 @@ fun AuthScreen(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    androidx.compose.foundation.Image(
-                        painter = androidx.compose.ui.res.painterResource(id = com.sih26231.narcverify.R.drawable.ic_ncb_emblem),
-                        contentDescription = "NCB Emblem",
-                        modifier = Modifier.size(64.dp)
-                    )
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Box(
-                        modifier = Modifier
-                            .height(48.dp)
-                            .width(1.dp)
-                            .background(SatyapramanTheme.colors.BorderSubtle)
-                    )
-                    Spacer(modifier = Modifier.width(16.dp))
-                    SatyapramanLogo(size = 64.dp)
+                    SatyapramanLogo(size = 96.dp)
                 }
             }
 
@@ -133,7 +121,7 @@ fun AuthScreen(
             Spacer(modifier = Modifier.height(32.dp))
 
             // ── Tamper Warning (if detected) ─────────────
-            if (uiState.isTamperDetected) {
+            if (uiState.isTamperDetected && !uiState.isAuthenticated) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(8.dp),
@@ -228,7 +216,7 @@ fun AuthScreen(
                         )
 
                         // Error message
-                        if (uiState.errorMessage != null) {
+                        if (uiState.errorMessage != null && !uiState.isAuthenticated) {
                             Text(
                                 text = uiState.errorMessage!!,
                                 fontSize = 12.sp,

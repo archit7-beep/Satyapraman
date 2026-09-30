@@ -2,26 +2,37 @@ package com.sih26231.narcverify.presentation.viewmodel
 
 import android.app.Application
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.sih26231.narcverify.data.local.AppDatabase
 import com.sih26231.narcverify.data.local.SeizureEntity
+import com.sih26231.narcverify.data.network.ConnectivityObserver
 import com.sih26231.narcverify.data.pdf.SeizureDossierPdfGenerator
+import com.sih26231.narcverify.data.remote.ExecutionMode
+import com.sih26231.narcverify.data.remote.ImageAnalysisRepository
 import com.sih26231.narcverify.data.security.AntiTamperGuard
 import com.sih26231.narcverify.data.security.HardwareKeystoreManager
 import com.sih26231.narcverify.domain.colorimetry.CielabClassifier
 import com.sih26231.narcverify.domain.colorimetry.OpticalAnalyzer
+import com.sih26231.narcverify.domain.coordinator.MediaAnalysisCoordinator
+import com.sih26231.narcverify.domain.coordinator.VideoCoordinatorEvent
+import com.sih26231.narcverify.domain.coordinator.resolveMimeCategory
+import com.sih26231.narcverify.domain.coordinator.MediaCategory
 import com.sih26231.narcverify.domain.model.ChemicalReagent
 import com.sih26231.narcverify.domain.model.LabColorVector
 import com.sih26231.narcverify.domain.model.AssayResult
 import com.sih26231.narcverify.domain.model.FailureReason
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.io.ByteArrayOutputStream
 import android.net.Uri
@@ -48,7 +59,36 @@ class FieldScannerViewModel(application: Application) : AndroidViewModel(applica
     private val opticalAnalyzer = OpticalAnalyzer()
     private val cielabClassifier = CielabClassifier()
     private val pdfGenerator = SeizureDossierPdfGenerator(application)
-    private val videoAnalyzer by lazy { com.sih26231.narcverify.domain.colorimetry.VideoKineticAnalyzer(application) }
+    private val videoAnalyzer by lazy {
+        com.sih26231.narcverify.domain.colorimetry.VideoKineticAnalyzer(application)
+    }
+
+    // ── Hybrid pipeline dependencies (new) ──────────────────
+    private val connectivityObserver = ConnectivityObserver(application)
+    private val imageRepository = ImageAnalysisRepository(
+        context = application,
+        opticalAnalyzer = opticalAnalyzer,
+        cielabClassifier = cielabClassifier,
+        apiKey = com.sih26231.narcverify.BuildConfig.FORENSIC_API_KEY
+    )
+    private val mediaCoordinator = MediaAnalysisCoordinator(
+        context = application,
+        connectivityObserver = connectivityObserver,
+        imageRepository = imageRepository,
+        videoAnalyzer = videoAnalyzer,
+        cielabClassifier = cielabClassifier
+    )
+
+    /**
+     * Live network connectivity state, derived from [ConnectivityObserver].
+     * Collected as StateFlow so Compose can read it reactively via collectAsState().
+     */
+    val isNetworkConnected: StateFlow<Boolean> = connectivityObserver.isConnected
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = false
+        )
 
     // ── UI State ────────────────────────────────────────
     private val _uiState = MutableStateFlow(NarcVerifyUiState())
@@ -152,6 +192,11 @@ class FieldScannerViewModel(application: Application) : AndroidViewModel(applica
     /** Updates the device accelerometer tilt for level indicator. */
     fun updateDeviceTilt(pitchDeg: Float, rollDeg: Float) {
         _uiState.update { it.copy(devicePitch = pitchDeg, deviceRoll = rollDeg) }
+    }
+
+    /** Sets the current full-frame image from the camera. */
+    fun setCapturedImage(bitmap: Bitmap) {
+        _uiState.update { it.copy(currentVideoPreview = bitmap) }
     }
 
     /** Updates GPS coordinates. */
@@ -276,67 +321,198 @@ class FieldScannerViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    // ═══════════════════════════════════════════════════
+    // HYBRID MEDIA INGESTION PIPELINE
+    // ═══════════════════════════════════════════════════
+
     /**
-     * Processes an offline video file using VideoKineticAnalyzer.
+     * Entry point for gallery-imported media (both images and videos).
+     *
+     * Routing rules (enforced by [MediaAnalysisCoordinator]):
+     *   - video/[*]  -> on-device [VideoKineticAnalyzer], NEVER uploaded
+     *   - image/[*]  -> online: cloud REST API (8s timeout + auto-failover)
+     *                -> offline: on-device CIEDE2000 pipeline
+     *
+     * @param uri      Content URI of the picked media item
+     * @param mimeType MIME type string from the media picker
      */
-    fun processVideo(uri: Uri) {
+    fun processImportedMedia(uri: Uri, mimeType: String?) {
+        val reagent = _uiState.value.selectedReagent ?: run {
+            _uiState.update { it.copy(errorMessage = "Select a reagent before importing media.") }
+            return
+        }
+
+        when (resolveMimeCategory(mimeType)) {
+            MediaCategory.VIDEO -> {
+                Log.i(TAG, "Routing video URI to on-device VideoKineticAnalyzer")
+                processVideoViaCoordinator(uri, reagent)
+            }
+            MediaCategory.IMAGE -> {
+                Log.i(TAG, "Routing image URI to dual-strategy pipeline")
+                processImageViaCoordinator(uri, reagent)
+            }
+            MediaCategory.UNKNOWN -> {
+                _uiState.update { it.copy(errorMessage = "Unsupported media type: $mimeType") }
+            }
+        }
+    }
+
+    /**
+     * Analyses an imported image via the coordinator's dual-strategy pipeline.
+     * Shows "Consulting forensic API..." or "Analyzing locally..." based on network.
+     */
+    private fun processImageViaCoordinator(uri: Uri, reagent: ChemicalReagent) {
+        viewModelScope.launch(Dispatchers.IO) {
+            // Determine current network state for the progress label
+            val isOnline = isNetworkConnected.value
+            val progressLabel = if (isOnline)
+                "Consulting forensic API..."
+            else
+                "Analyzing locally (offline CIEDE2000)..."
+
+            _uiState.update {
+                it.copy(
+                    isVideoProcessing = true,
+                    videoProgressMessage = progressLabel,
+                    videoProcessingProgress = 0f,
+                    currentResult = null,
+                    analysisExecutionMode = null,
+                    analysisAuditTrail = null
+                )
+            }
+
+            try {
+                // Decode bitmap from URI
+                val bitmap = withContext(Dispatchers.IO) {
+                    val stream = getApplication<Application>()
+                        .contentResolver.openInputStream(uri)
+                    stream?.use { BitmapFactory.decodeStream(it) }
+                } ?: run {
+                    _uiState.update {
+                        it.copy(
+                            isVideoProcessing = false,
+                            errorMessage = "Failed to decode image from URI"
+                        )
+                    }
+                    return@launch
+                }
+
+                _uiState.update {
+                    it.copy(currentVideoPreview = bitmap)
+                }
+
+                val outcome = mediaCoordinator.analyzeImage(
+                    bitmap = bitmap,
+                    reagent = reagent
+                )
+
+                _uiState.update {
+                    it.copy(
+                        isVideoProcessing = false,
+                        currentResult = outcome.assayResult,
+                        kineticProgress = 1f,
+                        analysisExecutionMode = outcome.executionMode,
+                        analysisAuditTrail = outcome.auditTrail,
+                        videoProgressMessage = null
+                    )
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Image analysis failed", e)
+                _uiState.update {
+                    it.copy(
+                        isVideoProcessing = false,
+                        errorMessage = "Image analysis error: ${e.message}"
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Processes an imported video entirely on-device via [MediaAnalysisCoordinator].
+     * Network state is never consulted for video — air-gapped by design.
+     */
+    private fun processVideoViaCoordinator(uri: Uri, reagent: ChemicalReagent) {
         _uiState.update {
             it.copy(
                 isVideoProcessing = true,
-                videoProgressMessage = "Extracting frames...",
+                videoProgressMessage = "Initialising on-device kinetic analysis...",
                 videoProcessingProgress = 0f,
                 kineticSamples = emptyList(),
                 kineticTimestamps = emptyList(),
                 videoDeltaEHistory = emptyList(),
                 currentResult = null,
-                currentVideoPreview = null
+                currentVideoPreview = null,
+                analysisExecutionMode = null,
+                analysisAuditTrail = null
             )
         }
 
         viewModelScope.launch(Dispatchers.Default) {
-            videoAnalyzer.analyzeVideo(uri).collect { progress ->
-                if (progress.error != null) {
-                    _uiState.update { it.copy(isVideoProcessing = false, errorMessage = progress.error) }
-                    return@collect
-                }
-                
-                if (progress.isComplete) {
-                    val state = _uiState.value
-                    if (state.kineticSamples.isNotEmpty()) {
-                        classifyReaction(state.kineticSamples, state.kineticTimestamps)
-                    }
-                    _uiState.update { it.copy(isVideoProcessing = false) }
-                } else {
-                    val currentSamples = _uiState.value.kineticSamples.toMutableList()
-                    val currentTimestamps = _uiState.value.kineticTimestamps.toMutableList()
-                    
-                    if (progress.labColor != null) {
-                        currentSamples.add(progress.labColor)
-                        currentTimestamps.add(progress.timestampMs)
-                    }
+            mediaCoordinator.analyzeVideo(uri, reagent).collect { event ->
+                when (event) {
+                    is VideoCoordinatorEvent.Progress -> {
+                        val p = event.frame
+                        val currentSamples = _uiState.value.kineticSamples.toMutableList()
+                        val currentTimestamps = _uiState.value.kineticTimestamps.toMutableList()
+                        if (p.labColor != null) {
+                            currentSamples.add(p.labColor)
+                            currentTimestamps.add(p.timestampMs)
+                        }
+                        val deltaEHistory = if (currentSamples.isNotEmpty()) {
+                            val firstLab = currentSamples.first()
+                            currentSamples.map { CielabClassifier.ciede2000(firstLab, it) }
+                        } else emptyList()
 
-                    // Compute current dE/dt relative to t=0
-                    val deltaEHistory = mutableListOf<Double>()
-                    if (currentSamples.isNotEmpty()) {
-                        val firstLab = currentSamples.first()
-                        for (lab in currentSamples) {
-                            deltaEHistory.add(CielabClassifier.ciede2000(firstLab, lab))
+                        _uiState.update {
+                            it.copy(
+                                kineticSamples = currentSamples,
+                                kineticTimestamps = currentTimestamps,
+                                videoProcessingProgress =
+                                    p.currentFrame.toFloat() / p.totalFrames.coerceAtLeast(1),
+                                videoProgressMessage =
+                                    "Analyzing locally... frame ${p.currentFrame}/${p.totalFrames}",
+                                currentVideoPreview = p.previewBitmap,
+                                videoDeltaEHistory = deltaEHistory
+                            )
                         }
                     }
 
-                    _uiState.update {
-                        it.copy(
-                            kineticSamples = currentSamples,
-                            kineticTimestamps = currentTimestamps,
-                            videoProcessingProgress = progress.currentFrame.toFloat() / progress.totalFrames,
-                            videoProgressMessage = "Extracting frames: ${progress.currentFrame} / ${progress.totalFrames}",
-                            currentVideoPreview = progress.previewBitmap,
-                            videoDeltaEHistory = deltaEHistory
-                        )
+                    is VideoCoordinatorEvent.Completed -> {
+                        _uiState.update {
+                            it.copy(
+                                isVideoProcessing = false,
+                                currentResult = event.assayResult,
+                                kineticProgress = 1f,
+                                analysisExecutionMode = event.executionMode,
+                                analysisAuditTrail = event.auditTrail,
+                                videoProgressMessage = null
+                            )
+                        }
+                    }
+
+                    is VideoCoordinatorEvent.Failed -> {
+                        _uiState.update {
+                            it.copy(
+                                isVideoProcessing = false,
+                                errorMessage = event.message
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+
+    /**
+     * Legacy entry point kept for CameraScannerScreen's existing video-only picker.
+     * Delegates to the coordinator with a VIDEO mime type.
+     */
+    fun processVideo(uri: Uri) {
+        processVideoViaCoordinator(
+            uri = uri,
+            reagent = _uiState.value.selectedReagent ?: ChemicalReagent.MARQUIS
+        )
     }
 
     // ═══════════════════════════════════════════════════
@@ -422,6 +598,9 @@ class FieldScannerViewModel(application: Application) : AndroidViewModel(applica
                 } else null
 
                 // Create and persist the seizure entity
+                val engineAudit = state.analysisAuditTrail
+                    ?: "Engine: ON_DEVICE_OPENCV_SYSTEM (CIEDE2000 Local Engine) | Source: LIVE_CAMERA"
+
                 val entity = SeizureEntity(
                     officerBadgeId = state.officerBadgeId,
                     officerFullName = state.officerFullName,
@@ -449,7 +628,8 @@ class FieldScannerViewModel(application: Application) : AndroidViewModel(applica
                     kineticHistoryJson = kineticJson,
                     deltaEHistoryJson = deltaEJson,
                     ecdsaSignature = signature,
-                    publicKeyHex = publicKeyHex
+                    publicKeyHex = publicKeyHex,
+                    analysisEngineAudit = engineAudit
                 )
 
                 seizureDao.insertSeizure(entity)
@@ -474,7 +654,14 @@ class FieldScannerViewModel(application: Application) : AndroidViewModel(applica
     fun exportPdf(seizure: SeizureEntity) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val pdfPath = pdfGenerator.generateDossier(seizure)
+                var reactionImage: Bitmap? = null
+                if (seizure.rawImagePath.isNotEmpty()) {
+                    val file = java.io.File(seizure.rawImagePath)
+                    if (file.exists()) {
+                        reactionImage = android.graphics.BitmapFactory.decodeFile(file.absolutePath)
+                    }
+                }
+                val pdfPath = pdfGenerator.generateDossier(seizure, reactionImage)
                 if (pdfPath != null) {
                     seizureDao.markPdfExported(seizure.seizureId, pdfPath)
                     _uiState.update { it.copy(lastPdfPath = pdfPath, errorMessage = null) }
@@ -563,6 +750,15 @@ data class NarcVerifyUiState(
     val videoProcessingProgress: Float = 0f,
     val currentVideoPreview: Bitmap? = null,
     val videoDeltaEHistory: List<Double> = emptyList(),
+
+    // Hybrid pipeline provenance (BSA §63(4)(c) audit trail)
+    /** The [ExecutionMode] that produced [currentResult] (null if result is from live camera). */
+    val analysisExecutionMode: ExecutionMode? = null,
+    /**
+     * Full formatted Section 63(4)(c) BSA audit trail string stamped by [MediaAnalysisCoordinator].
+     * Null for results produced by the live camera viewfinder (those get the LIVE_CAMERA label at save time).
+     */
+    val analysisAuditTrail: String? = null,
 
     // General
     val errorMessage: String? = null

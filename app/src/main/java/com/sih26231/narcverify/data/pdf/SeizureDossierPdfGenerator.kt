@@ -92,10 +92,18 @@ class SeizureDossierPdfGenerator(private val context: Context) {
     }
     
     private val cautionTextPaint = Paint().apply {
-        color = Color.parseColor("#991B1B")
+        color = android.graphics.Color.parseColor("#991B1B")
         textSize = 7.5f
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
         textAlign = Paint.Align.CENTER
+        isAntiAlias = true
+    }
+    
+    private val cautionValuePaint = Paint().apply {
+        color = android.graphics.Color.parseColor("#991B1B")
+        textSize = 8f
+        typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+        textAlign = Paint.Align.LEFT
         isAntiAlias = true
     }
     
@@ -270,46 +278,62 @@ class SeizureDossierPdfGenerator(private val context: Context) {
         canvas.drawText("OPTICAL ANALYSIS & VISUAL EVIDENCE", 36f, 234f, headerBoxPaint)
         
         // Left Evidence Frame (x = 40 to 185)
-        // Let's adjust image size
+        // Left Evidence Frame (x = 40 to 185)
+        val imgSize = 85f
         if (reactionImage != null) {
-            val imgSize = 85f
-            val scaledBitmap = Bitmap.createScaledBitmap(reactionImage, imgSize.toInt(), imgSize.toInt(), true)
-            canvas.drawBitmap(scaledBitmap, 40f, 242f, null)
-            canvas.drawRect(40f, 242f, 40f + imgSize, 242f + imgSize, borderPaint)
-            canvas.drawText("Calibrated Liquid Core ROI", 40f, 242f + imgSize + 12f, labelPaint)
+            val srcWidth = reactionImage.width
+            val srcHeight = reactionImage.height
+            val minDim = Math.min(srcWidth, srcHeight)
+            val cropX = (srcWidth - minDim) / 2
+            val cropY = (srcHeight - minDim) / 2
             
-            // Reference Standard Color Swatch
-            val refPaint = Paint().apply { color = Color.rgb(180, 180, 180); style = Paint.Style.FILL }
-            canvas.drawRect(40f + imgSize + 10f, 242f, 40f + imgSize + 10f + 20f, 242f + 85f, refPaint)
-            canvas.drawRect(40f + imgSize + 10f, 242f, 40f + imgSize + 10f + 20f, 242f + 85f, borderPaint)
+            val srcRect = android.graphics.Rect(cropX, cropY, cropX + minDim, cropY + minDim)
+            val dstRect = android.graphics.RectF(40f, 242f, 40f + imgSize, 242f + imgSize)
+            
+            canvas.drawBitmap(reactionImage, srcRect, dstRect, null)
+        } else {
+            val placeholderBg = Paint().apply { color = android.graphics.Color.rgb(240, 240, 240); style = Paint.Style.FILL }
+            canvas.drawRect(40f, 242f, 40f + imgSize, 242f + imgSize, placeholderBg)
+            
+            // Draw placeholder text
+            val placeholderText = Paint(labelPaint).apply { textAlign = Paint.Align.CENTER }
+            canvas.drawText("IMAGE REF", 40f + (imgSize / 2), 242f + (imgSize / 2) - 5f, placeholderText)
+            canvas.drawText("PLACEHOLDER", 40f + (imgSize / 2), 242f + (imgSize / 2) + 7f, placeholderText)
         }
+        canvas.drawRect(40f, 242f, 40f + imgSize, 242f + imgSize, borderPaint)
+        canvas.drawText("Calibrated Liquid Core ROI", 40f, 242f + imgSize + 12f, labelPaint)
+        
+        // Reference Standard Color Swatch
+        val refPaint = Paint().apply { color = android.graphics.Color.rgb(180, 180, 180); style = Paint.Style.FILL }
+        canvas.drawRect(40f + imgSize + 10f, 242f, 40f + imgSize + 10f + 20f, 242f + 85f, refPaint)
+        canvas.drawRect(40f + imgSize + 10f, 242f, 40f + imgSize + 10f + 20f, 242f + 85f, borderPaint)
         
         // Right Findings Table (x = 200 to 555)
         val tableX = 200f
         var tableY = 252f
         
         canvas.drawText("Reagent Used:", tableX, tableY, labelPaint)
-        canvas.drawText(seizure.reagentType, tableX + 90f, tableY, monoValuePaint)
+        canvas.drawText(seizure.reagentType, tableX + 115f, tableY, monoValuePaint)
         tableY += 18f
         
         canvas.drawText("Presumptive Result:", tableX, tableY, labelPaint)
-        canvas.drawText(seizure.presumptiveResult, tableX + 90f, tableY, bold9Paint)
+        canvas.drawText(seizure.presumptiveResult, tableX + 115f, tableY, bold9Paint)
         tableY += 18f
         
         canvas.drawText("Confidence Score:", tableX, tableY, labelPaint)
-        canvas.drawText("%.1f%% (CIEDE2000 ΔE = %.2f)".format(seizure.confidenceScore * 100, seizure.deltaEReference), tableX + 90f, tableY, monoValuePaint)
+        canvas.drawText("%.1f%% (CIEDE2000 ΔE = %.2f)".format(seizure.confidenceScore * 100, seizure.deltaEReference), tableX + 115f, tableY, monoValuePaint)
         tableY += 18f
         
         canvas.drawText("CIE L*a*b* (D65):", tableX, tableY, labelPaint)
-        canvas.drawText("L* = %.2f, a* = %.2f, b* = %.2f".format(seizure.cielabL, seizure.cielabA, seizure.cielabB), tableX + 90f, tableY, monoValuePaint)
+        canvas.drawText("L* = %.2f, a* = %.2f, b* = %.2f".format(seizure.cielabL, seizure.cielabA, seizure.cielabB), tableX + 115f, tableY, monoValuePaint)
         tableY += 18f
         
         if (!seizure.adulterantFlags.isNullOrBlank()) {
             canvas.drawText("ADULTERANT CHECK:", tableX, tableY, labelPaint)
-            canvas.drawText(seizure.adulterantFlags.take(45), tableX + 90f, tableY, cautionTextPaint)
+            canvas.drawText(seizure.adulterantFlags.take(45), tableX + 115f, tableY, cautionValuePaint)
         } else {
             canvas.drawText("ADULTERANT CHECK:", tableX, tableY, labelPaint)
-            canvas.drawText("CLEAN PROFILE / NO ADULTERANTS DETECTED", tableX + 90f, tableY, monoValuePaint)
+            canvas.drawText("CLEAN PROFILE / NO ADULTERANTS DETECTED", tableX + 115f, tableY, monoValuePaint)
         }
         
         // 5. Row 3: Declaration & Cryptographic Evidence Seal (y = 390 to 575, height = 185pt)

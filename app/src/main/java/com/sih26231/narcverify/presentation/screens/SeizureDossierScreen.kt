@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import com.sih26231.narcverify.presentation.theme.SatyapramanTheme
 import com.sih26231.narcverify.presentation.components.BilateralHeader
 import com.sih26231.narcverify.presentation.viewmodel.FieldScannerViewModel
+import com.sih26231.narcverify.domain.model.*
 import kotlinx.coroutines.delay
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -322,7 +323,7 @@ fun SeizureDossierScreen(
 
                 // ── Kinetic Reaction Curve ───────────────
                 AnimatedVisibility(
-                    visible = isVisible,
+                    visible = isVisible && result.isConfidentMatch,
                     enter = fadeIn(tween(500, 500))
                 ) {
                     Surface(
@@ -354,7 +355,7 @@ fun SeizureDossierScreen(
                 // ── Action Buttons ──────────────────────
                 Button(
                     onClick = {
-                        viewModel.saveSeizureRecord(null) // Saves to DB and then automatically triggers PDF export
+                        uiState.lastSavedSeizure?.let { viewModel.exportPdf(it) }
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -367,7 +368,7 @@ fun SeizureDossierScreen(
                     Icon(Icons.Filled.PictureAsPdf, contentDescription = null, tint = SatyapramanTheme.colors.DarkNavy)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "GENERATE SECTION 63(4)(c) BSA CERTIFICATE (PDF)",
+                        text = "EXPORT SECTION 63(4)(c) BSA CERTIFICATE (PDF)",
                         fontWeight = FontWeight.Bold,
                         color = SatyapramanTheme.colors.DarkNavy,
                         letterSpacing = 0.5.sp
