@@ -35,6 +35,8 @@ fun CameraControlBar(
     onStartScan: (CameraMode) -> Unit,
     onStopScan: () -> Unit,
     onImportMedia: (CameraMode) -> Unit,
+    isFlashOn: Boolean,
+    onToggleFlash: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var selectedMode by remember { mutableStateOf(CameraMode.PHOTO) }
@@ -98,11 +100,11 @@ fun CameraControlBar(
                     .background(Color.Black.copy(alpha = 0.4f)),
                 contentAlignment = Alignment.Center
             ) {
-                IconButton(onClick = { /* TODO: Flash mode toggle */ }) {
+                IconButton(onClick = onToggleFlash) {
                     Icon(
                         imageVector = Icons.Filled.FlashAuto,
                         contentDescription = "Flash Auto",
-                        tint = Color.White,
+                        tint = if (isFlashOn) SatyapramanTheme.colors.SignalAmber else Color.White,
                         modifier = Modifier.size(24.dp)
                     )
                 }

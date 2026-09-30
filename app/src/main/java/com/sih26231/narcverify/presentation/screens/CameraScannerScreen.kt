@@ -59,6 +59,8 @@ fun CameraScannerScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var previewViewRef by remember { mutableStateOf<PreviewView?>(null) }
+    var cameraControl by remember { mutableStateOf<androidx.camera.core.CameraControl?>(null) }
+    var isFlashOn by remember { mutableStateOf(false) }
 
     // Permission state
     var hasCameraPermission by remember {
@@ -190,6 +192,12 @@ fun CameraScannerScreen(
         }
     }
 
+    LaunchedEffect(isFlashOn, cameraControl) {
+        cameraControl?.cameraInfo?.hasFlashUnit()?.let {
+            cameraControl?.enableTorch(isFlashOn)
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         if (hasCameraPermission) {
             AndroidView(
@@ -203,11 +211,12 @@ fun CameraScannerScreen(
                                     it.setSurfaceProvider(previewView.surfaceProvider)
                                 }
                                 cameraProvider.unbindAll()
-                                cameraProvider.bindToLifecycle(
+                                val camera = cameraProvider.bindToLifecycle(
                                     lifecycleOwner,
                                     CameraSelector.DEFAULT_BACK_CAMERA,
                                     preview
                                 )
+                                cameraControl = camera.cameraControl
                                 previewViewRef = previewView
                             } catch (e: Exception) {
                                 Log.e("CameraScanner", "Camera bind failed", e)
@@ -241,6 +250,7 @@ fun CameraScannerScreen(
 
             CameraControlBar(
                 isScanning = uiState.isScanning,
+                isFlashOn = isFlashOn,
                 onStartScan = { mode ->
                     if (mode == CameraMode.PHOTO) {
                         previewViewRef?.bitmap?.let { viewModel.processStaticImage(it) }
@@ -249,7 +259,8 @@ fun CameraScannerScreen(
                     }
                 },
                 onStopScan = { viewModel.stopScanning() },
-                onImportMedia = launchPicker
+                onImportMedia = launchPicker,
+                onToggleFlash = { isFlashOn = !isFlashOn }
             )
         }
 
