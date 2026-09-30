@@ -9,7 +9,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FlashAuto
+import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -102,8 +103,8 @@ fun CameraControlBar(
             ) {
                 IconButton(onClick = onToggleFlash) {
                     Icon(
-                        imageVector = Icons.Filled.FlashAuto,
-                        contentDescription = "Flash Auto",
+                        imageVector = if (isFlashOn) Icons.Filled.FlashOn else Icons.Filled.FlashOff,
+                        contentDescription = "Flash Toggle",
                         tint = if (isFlashOn) SatyapramanTheme.colors.SignalAmber else Color.White,
                         modifier = Modifier.size(24.dp)
                     )
