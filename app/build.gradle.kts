@@ -1,9 +1,19 @@
+import java.util.Properties
+import java.io.FileInputStream
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
 }
+
+val localProperties = Properties()
+val localPropertiesFile = rootProject.file("local.properties")
+if (localPropertiesFile.exists()) {
+    localProperties.load(FileInputStream(localPropertiesFile))
+}
+val forensicApiKey = localProperties.getProperty("FORENSIC_API_KEY") ?: ""
 
 android {
     namespace = "com.sih26231.narcverify"
@@ -15,6 +25,10 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0-sih"
+        
+        ndk {
+            abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a", "x86_64"))
+        }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -22,12 +36,15 @@ android {
         ksp {
             arg("room.schemaLocation", "$projectDir/schemas")
         }
+
+        buildConfigField("String", "FORENSIC_API_KEY", "\"$forensicApiKey\"")
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -104,11 +121,9 @@ dependencies {
     implementation("androidx.sqlite:sqlite-ktx:2.4.0")
 
     // ──────────────────────────────────────────────
-    // OpenCV Android SDK 4.10.0
-    // Import as a module: File -> New -> Import Module -> select OpenCV 'sdk' dir
-    // Then uncomment the line below:
+    // OpenCV Android SDK 4.10.0 (Maven Central)
     // ──────────────────────────────────────────────
-    // implementation(project(":opencv"))
+    implementation("org.opencv:opencv:4.10.0")
 
     // ──────────────────────────────────────────────
     // Security & Biometric
@@ -127,8 +142,14 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
-    // ──────────────────────────────────────────────
     // Location Services (GPS coordinates for seizure records)
     // ──────────────────────────────────────────────
     implementation("com.google.android.gms:play-services-location:21.3.0")
+    
+    // ──────────────────────────────────────────────
+    // Networking (Retrofit & OkHttp)
+    // ──────────────────────────────────────────────
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
 }

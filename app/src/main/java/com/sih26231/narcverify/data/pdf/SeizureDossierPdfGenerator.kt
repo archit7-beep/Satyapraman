@@ -63,6 +63,15 @@ class SeizureDossierPdfGenerator(private val context: Context) {
         textAlign = Paint.Align.CENTER
         isAntiAlias = true
     }
+
+    private val monoPaint7_5Left = Paint(monoPaint7_5).apply {
+        textAlign = Paint.Align.LEFT
+    }
+    
+    private val monoPaint6Center = Paint(monoPaint7_5).apply {
+        textSize = 6f
+        textAlign = Paint.Align.CENTER
+    }
     
     private val monoPaintLeft = Paint().apply {
         color = Color.DKGRAY
@@ -111,7 +120,12 @@ class SeizureDossierPdfGenerator(private val context: Context) {
         color = Color.BLACK
         textSize = 8.5f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.LEFT
         isAntiAlias = true
+    }
+
+    private val headerBoxPaintCenter = Paint(headerBoxPaint).apply {
+        textAlign = Paint.Align.CENTER
     }
 
     private val labelPaint = Paint().apply {
@@ -188,11 +202,11 @@ class SeizureDossierPdfGenerator(private val context: Context) {
         val ncbLogo = BitmapFactory.decodeResource(context.resources, R.drawable.ic_ncb_emblem)
         val satyapramanLogo = BitmapFactory.decodeResource(context.resources, R.drawable.ic_satyapraman_logo)
         
-        val scaledNcb = Bitmap.createScaledBitmap(ncbLogo, 38, 38, true)
-        val scaledSat = Bitmap.createScaledBitmap(satyapramanLogo, 38, 38, true)
+        val ncbRect = RectF(32f, 28f, 32f + 38f, 28f + 38f)
+        val satRect = RectF(525f, 28f, 525f + 38f, 28f + 38f)
         
-        canvas.drawBitmap(scaledNcb, 32f, 28f, null)
-        canvas.drawBitmap(scaledSat, 525f, 28f, null)
+        canvas.drawBitmap(ncbLogo, null, ncbRect, null)
+        canvas.drawBitmap(satyapramanLogo, null, satRect, null)
         
         val centerX = 297f
         canvas.drawText("GOVERNMENT OF INDIA — MINISTRY OF HOME AFFAIRS", centerX, 36f, titlePaint11)
@@ -368,7 +382,7 @@ class SeizureDossierPdfGenerator(private val context: Context) {
         canvas.drawRect(box5, borderPaint)
         
         var b5y = 405f
-        canvas.drawText("CRYPTOGRAPHIC EVIDENCE SEAL", 373f, b5y, headerBoxPaint)
+        canvas.drawText("CRYPTOGRAPHIC EVIDENCE SEAL", 365f + box5.width() / 2f, b5y, headerBoxPaintCenter)
         b5y += 15f
         
         val qrPayload = JSONObject().apply {
@@ -385,13 +399,13 @@ class SeizureDossierPdfGenerator(private val context: Context) {
             b5y += 85f + 12f
         }
         
-        canvas.drawText("Offline Verifiable by Judicial Magistrate", 365f + box5.width() / 2f, b5y, monoPaint7_5)
+        canvas.drawText("Offline Verifiable by Judicial Magistrate", 365f + box5.width() / 2f, b5y, monoPaint6Center)
         b5y += 15f
-        canvas.drawText("HASH: ${seizure.rawImageSha256.take(32)}", 373f, b5y, monoPaint7_5.apply { textAlign = Paint.Align.LEFT })
+        canvas.drawText("HASH: ${seizure.rawImageSha256.take(32)}", 365f + box5.width() / 2f, b5y, monoPaint6Center)
         b5y += 10f
-        canvas.drawText(seizure.rawImageSha256.drop(32).take(32), 373f + 25f, b5y, monoPaint7_5.apply { textAlign = Paint.Align.LEFT })
+        canvas.drawText(seizure.rawImageSha256.drop(32).take(32), 365f + box5.width() / 2f, b5y, monoPaint6Center)
         b5y += 15f
-        canvas.drawText("KEY: StrongBox ECDSA-P256", 373f, b5y, monoPaint7_5.apply { textAlign = Paint.Align.LEFT })
+        canvas.drawText("KEY: StrongBox ECDSA-P256", 365f + box5.width() / 2f, b5y, monoPaint6Center)
         
         // 6. Page Footer (y = 812)
         canvas.drawText("Narcotics Control Bureau • Satyapraman Evidence System v1.0", 28f, 812f, monoPaintLeft)

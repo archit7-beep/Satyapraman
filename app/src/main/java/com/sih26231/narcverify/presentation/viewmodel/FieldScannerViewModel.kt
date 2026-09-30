@@ -401,6 +401,13 @@ class FieldScannerViewModel(application: Application) : AndroidViewModel(applica
                     it.copy(currentVideoPreview = bitmap)
                 }
 
+                // Quickly extract local LAB color so the PDF has the exact chromatic coordinates
+                val ambient = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888).apply { 
+                    eraseColor(android.graphics.Color.BLACK) 
+                }
+                val localLabColor = opticalAnalyzer.processDualExposure(ambient, bitmap).labColor
+                ambient.recycle()
+
                 val outcome = mediaCoordinator.analyzeImage(
                     bitmap = bitmap,
                     reagent = reagent
@@ -410,6 +417,7 @@ class FieldScannerViewModel(application: Application) : AndroidViewModel(applica
                     it.copy(
                         isVideoProcessing = false,
                         currentResult = outcome.assayResult,
+                        currentLabColor = localLabColor,
                         kineticProgress = 1f,
                         analysisExecutionMode = outcome.executionMode,
                         analysisAuditTrail = outcome.auditTrail,
@@ -468,6 +476,7 @@ class FieldScannerViewModel(application: Application) : AndroidViewModel(applica
                             it.copy(
                                 kineticSamples = currentSamples,
                                 kineticTimestamps = currentTimestamps,
+                                currentLabColor = p.labColor ?: it.currentLabColor,
                                 videoProcessingProgress =
                                     p.currentFrame.toFloat() / p.totalFrames.coerceAtLeast(1),
                                 videoProgressMessage =
