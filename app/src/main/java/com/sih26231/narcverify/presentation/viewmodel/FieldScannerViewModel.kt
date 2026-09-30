@@ -437,6 +437,67 @@ class FieldScannerViewModel(application: Application) : AndroidViewModel(applica
     }
 
     /**
+     * Processes a single static photo captured from the live preview instantly.
+     */
+    fun processStaticImage(bitmap: Bitmap) {
+        val reagent = _uiState.value.selectedReagent ?: return
+        
+        viewModelScope.launch(Dispatchers.IO) {
+            val isOnline = isNetworkConnected.value
+            val progressLabel = if (isOnline)
+                "Consulting forensic API..."
+            else
+                "Analyzing locally (offline CIEDE2000)..."
+
+            _uiState.update {
+                it.copy(
+                    isVideoProcessing = true,
+                    videoProgressMessage = progressLabel,
+                    videoProcessingProgress = 0f,
+                    currentResult = null,
+                    analysisExecutionMode = null,
+                    analysisAuditTrail = null,
+                    currentVideoPreview = bitmap
+                )
+            }
+
+            try {
+                // Quickly extract local LAB color so the PDF has the exact chromatic coordinates
+                val ambient = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888).apply { 
+                    eraseColor(android.graphics.Color.BLACK) 
+                }
+                val localLabColor = opticalAnalyzer.processDualExposure(ambient, bitmap).labColor
+                ambient.recycle()
+
+                val outcome = mediaCoordinator.analyzeImage(
+                    bitmap = bitmap,
+                    reagent = reagent
+                )
+
+                _uiState.update {
+                    it.copy(
+                        isVideoProcessing = false,
+                        currentResult = outcome.assayResult,
+                        currentLabColor = localLabColor,
+                        kineticProgress = 1f,
+                        analysisExecutionMode = outcome.executionMode,
+                        analysisAuditTrail = outcome.auditTrail,
+                        videoProgressMessage = null
+                    )
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Image analysis failed", e)
+                _uiState.update {
+                    it.copy(
+                        isVideoProcessing = false,
+                        errorMessage = "Image analysis error: ${e.message}"
+                    )
+                }
+            }
+        }
+    }
+
+    /**
      * Processes an imported video entirely on-device via [MediaAnalysisCoordinator].
      * Network state is never consulted for video — air-gapped by design.
      */

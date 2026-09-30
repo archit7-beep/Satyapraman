@@ -241,7 +241,13 @@ fun CameraScannerScreen(
 
             CameraControlBar(
                 isScanning = uiState.isScanning,
-                onStartScan = { viewModel.startScanning() },
+                onStartScan = { mode ->
+                    if (mode == CameraMode.PHOTO) {
+                        previewViewRef?.bitmap?.let { viewModel.processStaticImage(it) }
+                    } else {
+                        viewModel.startScanning()
+                    }
+                },
                 onStopScan = { viewModel.stopScanning() },
                 onImportMedia = launchPicker
             )
