@@ -293,6 +293,7 @@ export default function ScansDashboard() {
             maintainAspectRatio: false,
             cutout: '82%',
             plugins: {
+              // @ts-expect-error Custom chart.js plugin
               centerText: {
                 text1: totalPositives.toString(),
                 text2: "Positives"
