@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { Download } from "lucide-react";
 
 const LoginPage = () => {
   const [email, setEmail] = useState("");
@@ -39,7 +40,10 @@ const LoginPage = () => {
             </svg>
             <div className="absolute bottom-4 right-4 w-2 h-2 bg-black rounded-full z-10"></div>
           </div>
-          <h1 className="text-3xl font-normal text-white tracking-widest uppercase">Satyapraman</h1>
+          <h1 className="text-3xl font-normal text-white tracking-widest uppercase mb-6">Satyapraman</h1>
+          <a href="/satyapraman-release.apk" download className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-black bg-white/90 hover:bg-white px-5 py-2.5 rounded-full transition-all shadow-[0_4px_20px_rgba(0,0,0,0.1)] hover:shadow-[0_4px_25px_rgba(0,0,0,0.15)] group backdrop-blur-sm">
+            <Download size={14} className="group-hover:translate-y-0.5 transition-transform" /> Download APK
+          </a>
         </div>
 
         {/* Bottom Taglines */}

@@ -13,10 +13,10 @@ export default function TestKitsPage() {
       <main className="flex-1 px-4 md:px-8 lg:px-12 flex flex-col gap-6 w-full max-w-[2200px] mx-auto relative pb-32">
         <div className="flex justify-between items-end mb-8 mt-4">
           <div>
-            <h1 className="text-6xl font-black text-white tracking-tighter flex items-center gap-4 leading-none">
-              NARK<sup className="-ml-2 text-2xl">®</sup> II <br/><span className="text-white/70">System.</span>
+            <h1 className="text-6xl font-black text-slate-900 tracking-tighter flex items-center gap-4 leading-none">
+              NARK<sup className="-ml-2 text-2xl">®</sup> II <br/><span className="text-slate-400">System.</span>
             </h1>
-            <p className="text-white/80 font-medium mt-6 max-w-2xl text-lg">
+            <p className="text-slate-500 font-medium mt-6 max-w-2xl text-lg">
               System Matrix & Table Methodology Context for the digital companion app integration.
             </p>
           </div>
@@ -126,10 +126,10 @@ export default function TestKitsPage() {
 
         <div className="flex justify-between items-end mb-8 mt-16">
           <div>
-            <h1 className="text-6xl font-black text-white tracking-tighter flex items-center gap-4 leading-none">
-              NIK<sup className="-ml-2 text-2xl">®</sup> <br/><span className="text-white/70">System.</span>
+            <h1 className="text-6xl font-black text-slate-900 tracking-tighter flex items-center gap-4 leading-none">
+              NIK<sup className="-ml-2 text-2xl">®</sup> <br/><span className="text-slate-400">System.</span>
             </h1>
-            <p className="text-white/80 font-medium mt-6 max-w-2xl text-lg">
+            <p className="text-slate-500 font-medium mt-6 max-w-2xl text-lg">
               Sequential Branching Decision Tree for digital companion app integration.
             </p>
           </div>

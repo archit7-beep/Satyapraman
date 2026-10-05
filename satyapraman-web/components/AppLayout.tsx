@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import Footer from "./Footer";
 
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -73,9 +74,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const navLinks = [
     { name: 'Dashboard', href: '/dashboard' },
     { name: 'Case Logs', href: '/case-logs' },
-    { name: 'Analytics', href: '#' },
-    { name: 'Test Kits', href: '/test-kits' },
-    { name: 'Reports', href: '#' }
+    { name: 'Test Kits', href: '/test-kits' }
   ];
 
   return (
@@ -91,10 +90,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         {/* Sleek Minimalist Header */}
         <header className="flex justify-between items-center px-8 md:px-12 py-6 w-full z-40 bg-transparent flex-shrink-0">
           <Link href="/dashboard" className="flex items-center gap-2 group">
-            <div className="text-indigo-600">
-              <svg viewBox="0 0 24 24" fill="currentColor" className="w-8 h-8">
-                <path d="M4 22L12 2l8 20h-4l-4-10-4 10H4z" />
-              </svg>
+            <div className="flex items-center justify-center w-20 h-20">
+              <img src="/app-logo.jpg" alt="Logo" className="w-full h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-300" />
             </div>
             <span className="text-2xl font-bold tracking-tight text-slate-800 hidden md:block">satyapraman</span>
           </Link>
@@ -208,6 +205,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         {/* Dynamic Page Content */}
         <div className="flex-1 overflow-y-auto w-full custom-scrollbar">
           {children}
+          <div className="mt-12">
+            <Footer />
+          </div>
         </div>
 
         {/* Global Notification Toast */}

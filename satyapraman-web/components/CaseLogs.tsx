@@ -106,7 +106,7 @@ export default function CaseLogs() {
           
           <div className="flex justify-between items-end mb-8 mt-4">
             <div>
-              <h1 className="text-6xl font-black text-white tracking-tighter leading-none">Case <span className="text-white/70">Logs.</span></h1>
+              <h1 className="text-6xl font-black text-slate-900 tracking-tighter leading-none">Case <span className="text-slate-400">Logs.</span></h1>
             </div>
           </div>
 
