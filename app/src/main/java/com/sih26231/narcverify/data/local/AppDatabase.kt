@@ -1,10 +1,16 @@
 package com.sih26231.narcverify.data.local
 
 import android.content.Context
+import android.util.Base64
+import android.util.Log
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+import net.sqlcipher.database.SQLiteDatabase
 import net.sqlcipher.database.SupportFactory
+import java.security.SecureRandom
 
 /**
  * Room database backed by SQLCipher AES-256 encryption.
@@ -56,6 +62,12 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         private fun buildDatabase(context: Context, passphrase: String): AppDatabase {
+            try {
+                SQLiteDatabase.loadLibs(context)
+            } catch (e: Throwable) {
+                Log.e("AppDatabase", "Failed to load SQLCipher libs", e)
+            }
+
             // SQLCipher SupportFactory wraps the passphrase for Room integration
             val passphraseBytes = passphrase.toByteArray(Charsets.UTF_8)
             val factory = SupportFactory(passphraseBytes)
@@ -81,16 +93,16 @@ abstract class AppDatabase : RoomDatabase() {
          */
         private fun getOrCreatePassphrase(context: Context): String {
             return try {
-                val masterKey = androidx.security.crypto.MasterKey.Builder(context)
-                    .setKeyScheme(androidx.security.crypto.MasterKey.KeyScheme.AES256_GCM)
+                val masterKey = MasterKey.Builder(context)
+                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
                     .build()
 
-                val encryptedPrefs = androidx.security.crypto.EncryptedSharedPreferences.create(
+                val encryptedPrefs = EncryptedSharedPreferences.create(
                     context,
                     "narcverify_secure_prefs",
                     masterKey,
-                    androidx.security.crypto.EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                    androidx.security.crypto.EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
                 )
 
                 val existingPassphrase = encryptedPrefs.getString("db_passphrase", null)
@@ -99,18 +111,18 @@ abstract class AppDatabase : RoomDatabase() {
                 } else {
                     // Generate a cryptographically secure random passphrase
                     val randomBytes = ByteArray(32)
-                    java.security.SecureRandom().nextBytes(randomBytes)
-                    val newPassphrase = android.util.Base64.encodeToString(
+                    SecureRandom().nextBytes(randomBytes)
+                    val newPassphrase = Base64.encodeToString(
                         randomBytes,
-                        android.util.Base64.NO_WRAP
+                        Base64.NO_WRAP
                     )
                     encryptedPrefs.edit().putString("db_passphrase", newPassphrase).apply()
                     newPassphrase
                 }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 // Fallback to deterministic passphrase if EncryptedSharedPreferences fails
                 // (e.g., on older devices without Keystore support)
-                android.util.Log.w("AppDatabase", "EncryptedSharedPreferences unavailable, using fallback", e)
+                Log.w("AppDatabase", "EncryptedSharedPreferences unavailable, using fallback", e)
                 FALLBACK_PASSPHRASE
             }
         }

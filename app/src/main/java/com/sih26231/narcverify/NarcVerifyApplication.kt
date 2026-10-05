@@ -2,6 +2,7 @@ package com.sih26231.narcverify
 
 import android.app.Application
 import android.util.Log
+import net.sqlcipher.database.SQLiteDatabase
 
 /**
  * NarcVerify Application class.
@@ -21,7 +22,17 @@ class NarcVerifyApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        initializeSqlCipher()
         initializeOpenCv()
+    }
+
+    private fun initializeSqlCipher() {
+        try {
+            SQLiteDatabase.loadLibs(this)
+            Log.i(TAG, "SQLCipher native libraries loaded")
+        } catch (e: Throwable) {
+            Log.e(TAG, "Failed to load SQLCipher libraries", e)
+        }
     }
 
     /**

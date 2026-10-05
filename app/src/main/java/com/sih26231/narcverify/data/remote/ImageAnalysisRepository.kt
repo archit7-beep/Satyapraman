@@ -190,7 +190,10 @@ class ImageAnalysisRepository(
     data class AnalysisOutcome(
         val assayResult: AssayResult,
         val executionMode: ExecutionMode
-    )
+    ) {
+        val auditTrail: String
+            get() = executionMode.toAuditString()
+    }
 
     // ── Public entry point ───────────────────────────────────────────────────
 
@@ -374,7 +377,7 @@ class ImageAnalysisRepository(
                 confidenceScore = body.confidence_score,
                 deltaE = body.delta_e,
                 reactionVelocity = 0.0,   // velocity N/A for static-image API result
-                kineticCurve = emptyList(),
+                kineticCurve = emptyList<Pair<Float, Double>>(),
                 reagentUsed = reagent
             )
             else -> AssayResult.NegativeOrInconclusive(

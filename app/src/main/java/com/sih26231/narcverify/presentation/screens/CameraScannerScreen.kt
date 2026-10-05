@@ -44,7 +44,6 @@ import com.google.android.gms.location.LocationServices
 import com.sih26231.narcverify.presentation.components.CameraControlBar
 import com.sih26231.narcverify.presentation.components.CameraMode
 import com.sih26231.narcverify.presentation.components.TacticalHUD
-import com.sih26231.narcverify.presentation.components.ViewfinderHeader
 import com.sih26231.narcverify.presentation.theme.SatyapramanTheme
 import com.sih26231.narcverify.presentation.viewmodel.FieldScannerViewModel
 import kotlinx.coroutines.delay

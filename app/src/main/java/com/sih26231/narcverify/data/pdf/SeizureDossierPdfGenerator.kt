@@ -509,4 +509,27 @@ class SeizureDossierPdfGenerator(private val context: Context) {
             }
         }
     }
+
+    /**
+     * Helper to get a real java.io.File from a content:// URI or absolute path.
+     * Needed for OkHttp uploading.
+     */
+    fun getPdfFileFromPath(path: String): File? {
+        try {
+            if (path.startsWith("content://")) {
+                val uri = android.net.Uri.parse(path)
+                val tempFile = File(context.cacheDir, "upload_temp_${System.currentTimeMillis()}.pdf")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    tempFile.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                return tempFile
+            }
+            return File(path)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to resolve PDF file", e)
+            return null
+        }
+    }
 }

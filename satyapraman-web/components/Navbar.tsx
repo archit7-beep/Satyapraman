@@ -25,10 +25,10 @@ export default function Navbar() {
           </div>
 
           <div className="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-300">
+            <Link href="/" className="hover:text-amber-500 transition-colors">Home</Link>
+            <Link href="/dashboard" className="hover:text-amber-500 transition-colors font-bold text-emerald-400">Dashboard</Link>
             <Link href="#architecture" className="hover:text-amber-500 transition-colors">Architecture</Link>
-            <Link href="#engine" className="hover:text-amber-500 transition-colors">Colorimetry Engine</Link>
-            <Link href="#bsa" className="hover:text-amber-500 transition-colors">BSA Compliance</Link>
-            <Link href="#specs" className="hover:text-amber-500 transition-colors">App Specs</Link>
+            <Link href="#engine" className="hover:text-amber-500 transition-colors">Colorimetry</Link>
             <button onClick={() => setIsTeamModalOpen(true)} className="hover:text-amber-500 transition-colors flex items-center gap-1">
               <Users size={16} /> Team
             </button>

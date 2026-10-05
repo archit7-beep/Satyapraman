@@ -668,8 +668,6 @@ class FieldScannerViewModel(application: Application) : AndroidViewModel(applica
                 } else null
 
                 // Create and persist the seizure entity
-                val engineAudit = state.analysisAuditTrail
-                    ?: "Engine: ON_DEVICE_OPENCV_SYSTEM (CIEDE2000 Local Engine) | Source: LIVE_CAMERA"
 
                 val entity = SeizureEntity(
                     officerBadgeId = state.officerBadgeId,
@@ -693,18 +691,27 @@ class FieldScannerViewModel(application: Application) : AndroidViewModel(applica
                     cielabB = state.currentLabColor?.b?.toFloat() ?: 0f,
                     deltaEReference = (matchResult?.deltaE ?: negResult?.rawDeltaE ?: 0.0).toFloat(),
                     presumptiveResult = matchResult?.substanceName ?: negResult?.failureReason?.name ?: "UNKNOWN",
-                    confidenceScore = matchResult?.confidenceScore ?: 0f,
+                    confidenceScore = (matchResult?.confidenceScore ?: 0.0).toFloat(),
                     adulterantFlags = adulterantWarning,
                     kineticHistoryJson = kineticJson,
                     deltaEHistoryJson = deltaEJson,
                     ecdsaSignature = signature,
-                    publicKeyHex = publicKeyHex,
-                    analysisEngineAudit = engineAudit
+                    publicKeyHex = publicKeyHex
                 )
 
                 seizureDao.insertSeizure(entity)
                 _uiState.update { it.copy(lastSavedSeizure = entity, errorMessage = null) }
                 Log.i(TAG, "Seizure record saved: ${entity.seizureId}")
+                
+                // Push real-time to Supabase Dashboard
+                com.sih26231.narcverify.data.remote.SupabaseSync.pushScanRecord(
+                    operatorId = entity.officerBadgeId,
+                    latitude = entity.gnssLatitude,
+                    longitude = entity.gnssLongitude,
+                    presumptiveResult = entity.presumptiveResult,
+                    hash = entity.rawImageSha256,
+                    imageFile = imageFile
+                )
 
                 // Automatically trigger PDF export after successful database save
                 exportPdf(entity)
@@ -736,6 +743,18 @@ class FieldScannerViewModel(application: Application) : AndroidViewModel(applica
                     seizureDao.markPdfExported(seizure.seizureId, pdfPath)
                     _uiState.update { it.copy(lastPdfPath = pdfPath, errorMessage = null) }
                     Log.i(TAG, "PDF exported: $pdfPath")
+                    
+                    // Wait 2.5 seconds to ensure the initial DB insert finishes first (prevent race condition)
+                    kotlinx.coroutines.delay(2500)
+                    
+                    // Upload PDF to Supabase and link to the DB record
+                    val fileToUpload = pdfGenerator.getPdfFileFromPath(pdfPath)
+                    if (fileToUpload != null) {
+                        com.sih26231.narcverify.data.remote.SupabaseSync.uploadPdf(
+                            hash = seizure.rawImageSha256,
+                            pdfFile = fileToUpload
+                        )
+                    }
                 } else {
                     _uiState.update { it.copy(errorMessage = "PDF generation failed") }
                 }
