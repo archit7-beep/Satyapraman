@@ -22,11 +22,13 @@ import java.security.SecureRandom
  * to ensure data is tied to the physical device and cannot be extracted
  * even if the storage is imaged.
  *
- * Schema version: 1 (initial release)
+ * Schema version history:
+ *   1 — Initial release
+ *   2 — Added analysisEngineAudit column (BSA §63(4)(c) provenance, 2026-09-30)
  */
 @Database(
     entities = [SeizureEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {

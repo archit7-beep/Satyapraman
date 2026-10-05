@@ -243,7 +243,12 @@ class CielabClassifier {
             )
         }
 
-        val confidence = (1.0 - (match.averageDeltaE / 35.0)).coerceIn(0.0, 1.0).toFloat()
+        // Use a quadratic curve for confidence instead of a strict linear slope.
+        // Field conditions often yield a Delta E of 15-25 even on valid hits.
+        // Linearly, a dE of 20 was (1 - 20/35) = 42%.
+        // Quadratically, a dE of 20 is (1 - (20/35)^2) = 67%, which is much more representative.
+        val ratio = (match.averageDeltaE / 35.0)
+        val confidence = (1.0 - ratio.pow(2.0)).coerceIn(0.0, 1.0).toFloat()
         
         val kineticCurve = kineticSamples.mapIndexed { index, lab -> 
             Pair(sampleTimestampsMs[index].toFloat(), ciede2000(startLab, lab))

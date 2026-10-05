@@ -112,5 +112,15 @@ data class SeizureEntity(
     /** Whether the PDF dossier has been exported. */
     val isPdfExported: Boolean = false,
     /** File path to the exported PDF (nullable until export). */
-    val pdfExportPath: String? = null
+    val pdfExportPath: String? = null,
+
+    // ── Evidentiary Engine Provenance (Section 63(4)(c) BSA) ────────────────
+    /**
+     * Full audit trail describing the analysis engine used for this record.
+     * Examples:
+     *   "Engine: REMOTE_API_INSPECTION | Image-SHA256: ... | Endpoint: ..."
+     *   "Engine: ON_DEVICE_OPENCV_SYSTEM (CIEDE2000 Local Engine) | Reason: ..."
+     *   "Engine: ON_DEVICE_KINETIC_SUBSAMPLING (Temporal Slope dE/dt)"
+     */
+    val analysisEngineAudit: String = "Engine: ON_DEVICE_OPENCV_SYSTEM (CIEDE2000 Local Engine)"
 )

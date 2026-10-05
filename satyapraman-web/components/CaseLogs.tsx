@@ -219,7 +219,7 @@ export default function CaseLogs() {
                           </td>
                           <td className="py-4 px-6 text-right whitespace-nowrap">
                               {log.pdf_url ? (
-                                <button onClick={(e) => { e.stopPropagation(); window.open(log.pdf_url, '_blank'); }} className="text-slate-400 transition-all duration-300 ease-in-out group-hover:text-white hover:scale-110">
+                              <button onClick={(e) => { e.stopPropagation(); if (log.pdf_url) window.open(log.pdf_url, '_blank'); }} className="text-slate-400 transition-all duration-300 ease-in-out group-hover:text-white hover:scale-110">
                                   <Download size={16} />
                                 </button>
                               ) : (

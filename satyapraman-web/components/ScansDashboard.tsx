@@ -219,14 +219,15 @@ export default function ScansDashboard() {
             },
             scales: {
               x: {
-                grid: { display: false, drawBorder: false },
-                ticks: { font: { size: 11, weight: '500' } }
+                grid: { display: false },
+                border: { display: false },
+                ticks: { font: { size: 11, weight: 500 } }
               },
               y: {
                 border: { display: false },
                 grid: { color: '#f3f4f6', drawTicks: false },
                 ticks: {
-                  font: { size: 11, weight: '500' },
+                  font: { size: 11, weight: 500 },
                   stepSize: 1
                 },
                 beginAtZero: true

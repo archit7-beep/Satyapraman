@@ -35,8 +35,8 @@ class OpticalAnalyzer {
         /** Specular glare threshold: Value (brightness) above this is flagged. */
         private const val SPECULAR_VAL_THRESHOLD = 230
 
-        /** Percentage of specular pixels above which the frame is rejected. */
-        private const val MAX_SPECULAR_PERCENTAGE = 35.0f
+        /** Percentage of specular/white pixels above which the frame is rejected. */
+        private const val MAX_SPECULAR_PERCENTAGE = 85.0f
     }
 
     /**

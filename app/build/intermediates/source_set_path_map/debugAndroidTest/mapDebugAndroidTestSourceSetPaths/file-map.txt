@@ -1,4 +1,0 @@
-com.sih26231.narcverify.test.app-androidTest-0 C:\Users\Pranav\Desktop\Satyapraman\app\build\generated\res\resValues\androidTest\debug
-com.sih26231.narcverify.test.app-mergeDebugAndroidTestResources-1 C:\Users\Pranav\Desktop\Satyapraman\app\build\intermediates\incremental\debugAndroidTest\mergeDebugAndroidTestResources\merged.dir
-com.sih26231.narcverify.test.app-mergeDebugAndroidTestResources-2 C:\Users\Pranav\Desktop\Satyapraman\app\build\intermediates\incremental\debugAndroidTest\mergeDebugAndroidTestResources\stripped.dir
-com.sih26231.narcverify.test.app-debugAndroidTest-3 C:\Users\Pranav\Desktop\Satyapraman\app\build\intermediates\merged_res\debugAndroidTest\mergeDebugAndroidTestResources

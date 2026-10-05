@@ -20,13 +20,17 @@ data class VideoAnalysisProgress(
     val labColor: LabColorVector?,
     val timestampMs: Long,
     val isComplete: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    val arucoDetected: Boolean = false,
+    val ccmDeterminant: Double = 0.0,
+    val residualWhiteDeltaE: Double = 0.0
 )
 
 class VideoKineticAnalyzer(private val context: Context) {
     
     fun analyzeVideo(uri: Uri, targetFps: Float = 2f, maxFrames: Int = 50): Flow<VideoAnalysisProgress> = flow {
         val retriever = MediaMetadataRetriever()
+        val arucoCalibrator = ArucoColorCalibrator()
         try {
             retriever.setDataSource(context, uri)
             val durationStr = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
@@ -57,19 +61,40 @@ class VideoKineticAnalyzer(private val context: Context) {
                 val frameBitmap = retriever.getFrameAtTime(currentMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                 
                 if (frameBitmap != null) {
-                    val labColor = processSingleFrame(frameBitmap, roiLeft, roiTop, roiRight, roiBottom)
+                    val calibResult = arucoCalibrator.computeCcm(frameBitmap)
                     
-                    val previewScale = 256
-                    val scaleFactor = previewScale.toFloat() / max(frameBitmap.width, frameBitmap.height)
-                    val previewBitmap = if (scaleFactor < 1f) {
-                        Bitmap.createScaledBitmap(frameBitmap, (frameBitmap.width * scaleFactor).toInt(), (frameBitmap.height * scaleFactor).toInt(), true)
+                    val correctedBitmap = if (calibResult.isCardDetected && calibResult.ccmMat != null) {
+                        Log.i("VideoKineticAnalyzer", "CalibrationMode = ARUCO_CCM_RECTIFIED")
+                        val corrected = arucoCalibrator.applyCcmToBitmap(frameBitmap, calibResult.ccmMat)
+                        frameBitmap.recycle()
+                        corrected
                     } else {
-                        Bitmap.createBitmap(frameBitmap)
+                        Log.i("VideoKineticAnalyzer", "CalibrationMode = DIFFERENTIAL_FLASH_AUTOBALANCE")
+                        frameBitmap
                     }
                     
-                    frameBitmap.recycle()
+                    val labColor = processSingleFrame(correctedBitmap, roiLeft, roiTop, roiRight, roiBottom)
                     
-                    emit(VideoAnalysisProgress(i + 1, totalExpectedFrames, previewBitmap, labColor, currentMs))
+                    val previewScale = 256
+                    val scaleFactor = previewScale.toFloat() / max(correctedBitmap.width, correctedBitmap.height)
+                    val previewBitmap = if (scaleFactor < 1f) {
+                        Bitmap.createScaledBitmap(correctedBitmap, (correctedBitmap.width * scaleFactor).toInt(), (correctedBitmap.height * scaleFactor).toInt(), true)
+                    } else {
+                        Bitmap.createBitmap(correctedBitmap)
+                    }
+                    
+                    correctedBitmap.recycle()
+                    
+                    emit(VideoAnalysisProgress(
+                        currentFrame = i + 1, 
+                        totalFrames = totalExpectedFrames, 
+                        previewBitmap = previewBitmap, 
+                        labColor = labColor, 
+                        timestampMs = currentMs,
+                        arucoDetected = calibResult.isCardDetected,
+                        ccmDeterminant = calibResult.ccmDeterminant,
+                        residualWhiteDeltaE = calibResult.residualWhiteDeltaE
+                    ))
                 }
                 yield() // Allow cooperative cancellation and prevent UI blocking
             }
@@ -80,6 +105,7 @@ class VideoKineticAnalyzer(private val context: Context) {
             emit(VideoAnalysisProgress(0, 0, null, null, 0, true, e.message))
         } finally {
             retriever.release()
+            arucoCalibrator.release()
         }
     }.flowOn(Dispatchers.Default)
 
