@@ -91,7 +91,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <header className="flex justify-between items-center px-8 md:px-12 py-6 w-full z-40 bg-transparent flex-shrink-0">
           <Link href="/dashboard" className="flex items-center gap-2 group">
             <div className="flex items-center justify-center w-20 h-20">
-              <img src="/app-logo.jpg" alt="Logo" className="w-full h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-300" />
+              <img src="/app-logo.png" alt="Logo" className="w-full h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-300" />
             </div>
             <span className="text-2xl font-bold tracking-tight text-slate-800 hidden md:block">satyapraman</span>
           </Link>

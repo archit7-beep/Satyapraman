@@ -11,14 +11,15 @@ export default function Footer() {
 
   return (
     <>
-      <footer className="bg-[#111113] pt-16 pb-8 px-8 sm:px-12 md:px-20 text-[#a1a1aa] font-sans rounded-t-[2.5rem]">
-        <div className="max-w-[1400px] mx-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 mb-16">
+      <div className="px-8 sm:px-16 lg:px-32 xl:px-48 w-full">
+        <footer className="bg-[#111113] pt-16 pb-8 px-8 sm:px-12 md:px-20 text-[#a1a1aa] font-sans rounded-t-[2.5rem]">
+          <div className="max-w-6xl mx-auto">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 mb-16">
             
             {/* Left Column - Branding */}
             <div className="lg:col-span-5 flex flex-col items-start">
               <div className="flex items-center gap-3 mb-6">
-                <Image src="/satyapraman_logo_light.jpg" alt="Satyapraman" width={24} height={24} className="object-contain" />
+                <Image src="/satyapraman_footer_logo.png" alt="Satyapraman" width={48} height={48} className="object-contain" />
                 <span className="text-[22px] font-extrabold text-white tracking-tight">Satyapraman</span>
               </div>
               
@@ -71,6 +72,7 @@ export default function Footer() {
           </div>
         </div>
       </footer>
+      </div>
 
       {isTeamModalOpen && <TeamModal onClose={() => setIsTeamModalOpen(false)} />}
     </>
