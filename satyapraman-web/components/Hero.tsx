@@ -77,9 +77,6 @@ export default function Hero() {
 
         <div className="flex items-center gap-4 text-xs font-mono text-slate-500 tracking-widest uppercase mt-2">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> Live Sync
-          </div>
-          <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-blue-500" /> End-to-End Encrypted
           </div>
         </div>

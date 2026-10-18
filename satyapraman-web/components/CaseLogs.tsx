@@ -27,6 +27,39 @@ export default function CaseLogs() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortMode, setSortMode] = useState<"newest" | "oldest" | "positive" | "negative">("newest");
   const [isSortOpen, setIsSortOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  const handleToggleSelectAll = () => {
+    if (selectedIds.length === processedLogs.length && processedLogs.length > 0) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(processedLogs.map(l => l.id));
+    }
+  };
+
+  const handleToggleSelectRow = (id: string) => {
+    setSelectedIds(prev => 
+      prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleExportSelectedCSV = () => {
+    const selectedLogs = logs.filter(l => selectedIds.includes(l.id));
+    if (selectedLogs.length === 0) return;
+    const headers = "Case ID,Timestamp,Operator ID,Presumptive Result,GPS Latitude,GPS Longitude,Cryptographic Hash,Dossier URL\n";
+    const rows = selectedLogs.map(l => 
+      `"CASE-${l.id.split('-')[0].toUpperCase()}","${l.created_at}","${l.operator_id}","${l.presumptive_result}",${l.latitude || ''},${l.longitude || ''},"${l.cryptographic_hash || ''}","${l.pdf_url || ''}"`
+    ).join("\n");
+    const blob = new Blob([headers + rows], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `Satyapraman_Selected_Cases_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   const processedLogs = logs.filter(log => {
     if (searchQuery) {
@@ -134,6 +167,15 @@ export default function CaseLogs() {
                     </div>
                   )}
                 </div>
+
+                {sortMode !== 'newest' && (
+                  <div className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 border border-indigo-100 text-indigo-700 rounded-full text-xs font-bold animate-scale-up">
+                    <span className="capitalize">Filter: {sortMode}</span>
+                    <button onClick={() => setSortMode('newest')} className="hover:text-indigo-900 font-black ml-1 text-sm leading-none" title="Clear Filter">
+                      &times;
+                    </button>
+                  </div>
+                )}
                 
                 <div className="relative ml-2">
                   <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
@@ -147,8 +189,6 @@ export default function CaseLogs() {
                 </div>
               </div>
 
-
-
             </div>
 
             {/* Table */}
@@ -156,7 +196,14 @@ export default function CaseLogs() {
               <table className="w-full text-left border-collapse border-spacing-0">
                 <thead>
                   <tr className="text-xs font-medium text-slate-500">
-                    <th className="py-4 px-4 w-12 text-center"><input type="checkbox" className="rounded border-gray-300 w-4 h-4" /></th>
+                    <th className="py-4 px-4 w-12 text-center">
+                      <input 
+                        type="checkbox" 
+                        checked={processedLogs.length > 0 && selectedIds.length === processedLogs.length}
+                        onChange={handleToggleSelectAll}
+                        className="rounded border-gray-300 w-4 h-4 cursor-pointer align-middle accent-indigo-600" 
+                      />
+                    </th>
                     <th className="py-4 px-6 whitespace-nowrap"><span className="flex items-center gap-1"><span className="text-[10px]">↕</span> Case ID</span></th>
                     <th className="py-4 px-6 whitespace-nowrap"><span className="flex items-center gap-1"><span className="text-[10px]">↕</span> Timestamp</span></th>
                     <th className="py-4 px-6 whitespace-nowrap"><span className="flex items-center gap-1"><span className="text-[10px]">↕</span> Operator</span></th>
@@ -183,7 +230,15 @@ export default function CaseLogs() {
                     processedLogs.map((log, idx) => (
                       <React.Fragment key={log.id}>
                         <tr className="group cursor-pointer transition-colors duration-300 ease-in-out hover:bg-[#2196F3]" onClick={() => window.location.href = `/case-logs/${log.id}`}>
-                          <td className="py-4 px-4 text-center"><input type="checkbox" className="rounded border-gray-300 w-4 h-4 cursor-pointer align-middle" onClick={(e) => e.stopPropagation()} /></td>
+                          <td className="py-4 px-4 text-center">
+                            <input 
+                              type="checkbox" 
+                              checked={selectedIds.includes(log.id)}
+                              onChange={() => handleToggleSelectRow(log.id)}
+                              className="rounded border-gray-300 w-4 h-4 cursor-pointer align-middle accent-indigo-600" 
+                              onClick={(e) => e.stopPropagation()} 
+                            />
+                          </td>
                           <td className="py-4 px-6 text-slate-800 font-bold tracking-wider whitespace-nowrap transition-colors duration-300 ease-in-out group-hover:text-white">
                             CASE-{log.id.split('-')[0].toUpperCase()}
                           </td>
@@ -247,6 +302,34 @@ export default function CaseLogs() {
             </div>
 
           </div>
+
+          {/* Floating Batch Action Bar */}
+          {selectedIds.length > 0 && (
+            <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-6 py-3.5 rounded-full shadow-2xl flex items-center gap-5 border border-slate-700 animate-slide-up-fade">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span className="text-xs font-bold tracking-tight">
+                  {selectedIds.length} {selectedIds.length === 1 ? 'case' : 'cases'} selected
+                </span>
+              </div>
+
+              <div className="h-4 w-px bg-slate-700" />
+
+              <button 
+                onClick={handleExportSelectedCSV}
+                className="inline-flex items-center gap-2 text-xs font-bold bg-white text-slate-900 hover:bg-slate-100 px-4 py-1.5 rounded-full shadow-sm transition-all hover:scale-105 active:scale-95"
+              >
+                <Download size={13} /> Export Selected (CSV)
+              </button>
+
+              <button 
+                onClick={() => setSelectedIds([])}
+                className="text-xs font-semibold text-slate-400 hover:text-white transition-colors"
+              >
+                Clear
+              </button>
+            </div>
+          )}
         </main>
     </>
   );

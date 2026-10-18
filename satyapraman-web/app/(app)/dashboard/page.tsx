@@ -1,7 +1,7 @@
 import ScansDashboard from "@/components/ScansDashboard";
 
 export const metadata = {
-  title: "Dashboard | Satyapraman",
+  title: "Dashboard | SatyaPraman",
   description: "Live operations dashboard for field scans.",
 };
 

@@ -118,7 +118,7 @@ object SatyapramanTheme {
 
     @Composable
     operator fun invoke(
-        darkTheme: Boolean = isSystemInDarkTheme(),
+        darkTheme: Boolean = false,
         content: @Composable () -> Unit
     ) {
         val colors = remember(darkTheme) {

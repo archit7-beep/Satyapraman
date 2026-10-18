@@ -6,6 +6,10 @@ sealed class AssayResult {
     abstract val confidenceScore: Double
     abstract val deltaE: Double
     abstract val observedKinetics: ReactionKinetics
+    open val forensicNotes: String = ""
+    open val isArucoDetected: Boolean = false
+    open val calibrationSource: String = "DIGITAL_REFERENCE_CARD"
+    open val calibrationDescription: String = "Verified from Digital Reference Card (Built-in CIE-D65 Optical Standard)"
 
     data class PositiveMatch(
         override val substanceName: String,
@@ -14,7 +18,14 @@ sealed class AssayResult {
         val reactionVelocity: Double,
         val kineticCurve: List<Pair<Float, Double>>,
         override val reagentUsed: ChemicalReagent,
-        override val observedKinetics: ReactionKinetics = ReactionKinetics.LINEAR
+        override val observedKinetics: ReactionKinetics = ReactionKinetics.LINEAR,
+        override val forensicNotes: String = "",
+        override val isArucoDetected: Boolean = false,
+        override val calibrationSource: String = if (isArucoDetected) "PHYSICAL_ARUCO_CARD" else "DIGITAL_REFERENCE_CARD",
+        override val calibrationDescription: String = if (isArucoDetected)
+            "Calibrated against in-frame physical ArUco reference card. Reaction color normalized via physical fiducial patches."
+        else
+            "Verified from Digital Reference Card (Built-in CIE-D65 Optical Standard)"
     ) : AssayResult() {
         constructor(
             substanceName: String,
@@ -23,7 +34,14 @@ sealed class AssayResult {
             reactionVelocity: Double,
             kineticCurve: List<Pair<Float, Double>>,
             reagentUsed: ChemicalReagent,
-            observedKinetics: ReactionKinetics = ReactionKinetics.LINEAR
+            observedKinetics: ReactionKinetics = ReactionKinetics.LINEAR,
+            forensicNotes: String = "",
+            isArucoDetected: Boolean = false,
+            calibrationSource: String = if (isArucoDetected) "PHYSICAL_ARUCO_CARD" else "DIGITAL_REFERENCE_CARD",
+            calibrationDescription: String = if (isArucoDetected)
+                "Calibrated against in-frame physical ArUco reference card. Reaction color normalized via physical fiducial patches."
+            else
+                "Verified from Digital Reference Card (Built-in CIE-D65 Optical Standard)"
         ) : this(
             substanceName = substanceName,
             confidenceScore = confidenceScore.toDouble(),
@@ -31,7 +49,11 @@ sealed class AssayResult {
             reactionVelocity = reactionVelocity,
             kineticCurve = kineticCurve,
             reagentUsed = reagentUsed,
-            observedKinetics = observedKinetics
+            observedKinetics = observedKinetics,
+            forensicNotes = forensicNotes,
+            isArucoDetected = isArucoDetected,
+            calibrationSource = calibrationSource,
+            calibrationDescription = calibrationDescription
         )
     }
 
@@ -39,16 +61,28 @@ sealed class AssayResult {
         val failureReason: FailureReason,
         val telemetryMessage: String,
         val rawDeltaE: Double,
-        override val reagentUsed: ChemicalReagent
+        override val reagentUsed: ChemicalReagent,
+        override val isArucoDetected: Boolean = false,
+        override val calibrationSource: String = if (isArucoDetected) "PHYSICAL_ARUCO_CARD" else "DIGITAL_REFERENCE_CARD",
+        override val calibrationDescription: String = if (isArucoDetected)
+            "Calibrated against in-frame physical ArUco reference card. Reaction color normalized via physical fiducial patches."
+        else
+            "Verified from Digital Reference Card (Built-in CIE-D65 Optical Standard)"
     ) : AssayResult() {
         override val substanceName: String
-            get() = "INCONCLUSIVE — ${failureReason.name.replace("_", " ")}"
+            get() = if (failureReason == FailureReason.NOT_A_VALID_TEST_IMAGE) {
+                "INVALID IMAGE — NOT A TEST SUBSTANCE"
+            } else {
+                "INCONCLUSIVE — ${failureReason.name.replace("_", " ")}"
+            }
         override val confidenceScore: Double
             get() = 0.0
         override val deltaE: Double
             get() = rawDeltaE
         override val observedKinetics: ReactionKinetics
             get() = ReactionKinetics.LINEAR
+        override val forensicNotes: String
+            get() = telemetryMessage
     }
 
     val isAdulterantSuspected: Boolean
@@ -97,5 +131,6 @@ enum class FailureReason {
     ERRATIC_MOTION_OR_LIGHTING,
     API_ERROR,
     NETWORK_ERROR,
-    FILE_IO_ERROR
+    FILE_IO_ERROR,
+    NOT_A_VALID_TEST_IMAGE
 }

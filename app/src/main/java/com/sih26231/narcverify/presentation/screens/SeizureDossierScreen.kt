@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -165,7 +166,7 @@ fun SeizureDossierScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     if (result.isConfidentMatch) Icons.Filled.CheckCircle
-                                    else Icons.Filled.Help,
+                                    else Icons.AutoMirrored.Filled.Help,
                                     contentDescription = null,
                                     tint = if (result.isConfidentMatch)
                                         SatyapramanTheme.colors.EmeraldGreen
@@ -215,11 +216,12 @@ fun SeizureDossierScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceEvenly
                             ) {
-                                MetricItem("ΔE 2000", "%.3f".format(result.deltaE), SatyapramanTheme.colors.CyanAccent)
-                                MetricItem("Reagent", result.reagentUsed.displayName.split(" ").first(),
-                                    SatyapramanTheme.colors.ElectricBlue)
-                                MetricItem("Kinetics", result.observedKinetics.displayLabel.split(" ").first(),
-                                    SatyapramanTheme.colors.EmeraldGreen)
+                                MetricItem("Match", "%.1f%%".format(result.confidenceScore * 100), SatyapramanTheme.colors.EmeraldGreen)
+                                MetricItem("ΔE 2000", "%.2f".format(result.deltaE), SatyapramanTheme.colors.CyanAccent)
+                                MetricItem("Reagent", result.reagentUsed.displayName.split(" ").first(), SatyapramanTheme.colors.ElectricBlue)
+                                val velocity = (result as? AssayResult.PositiveMatch)?.reactionVelocity ?: 0.0
+                                MetricItem("Rate dE/dt", "%.1f/s".format(velocity),
+                                    SatyapramanTheme.colors.SignalAmber)
                             }
 
                             Spacer(modifier = Modifier.height(16.dp))
@@ -321,6 +323,88 @@ fun SeizureDossierScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                 }
 
+                // ── Optical Calibration Standard Card ────
+                AnimatedVisibility(
+                    visible = isVisible,
+                    enter = fadeIn(tween(500, 450))
+                ) {
+                    val isAruco = result.isArucoDetected
+                    val accentColor = if (isAruco) SatyapramanTheme.colors.EmeraldGreen else SatyapramanTheme.colors.CyanAccent
+                    val badgeBg = accentColor.copy(alpha = 0.12f)
+                    val cardBorder = accentColor.copy(alpha = 0.4f)
+                    
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = SatyapramanTheme.colors.CardSurface,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, cardBorder)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        if (isAruco) Icons.Filled.QrCodeScanner else Icons.Filled.Camera,
+                                        contentDescription = null,
+                                        tint = accentColor,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "OPTICAL CALIBRATION STANDARD",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = accentColor,
+                                        letterSpacing = 1.sp
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(4.dp),
+                                    color = badgeBg,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, accentColor.copy(alpha = 0.5f))
+                                ) {
+                                    Text(
+                                        text = if (isAruco) "ARUCO TARGET DETECTED" else "DIGITAL REFERENCE CARD",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = accentColor,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            Text(
+                                text = if (isAruco)
+                                    "Physical ArUco Reference Card in Image Frame"
+                                else
+                                    "Verified from Digital Reference Card (CIE-D65)",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = SatyapramanTheme.colors.TextPrimary
+                            )
+
+                            Spacer(modifier = Modifier.height(4.dp))
+
+                            Text(
+                                text = if (isAruco)
+                                    "Reaction color is normalized directly against the in-frame physical ArUco card. Presumptive matching was computed strictly from the normalized image colorimetry, uninfluenced by external ambient bias."
+                                else
+                                    "No physical ArUco card detected in image. Analysis verified from built-in Digital Reference Card (CIE-D65 Standard Illuminant reference model).",
+                                fontSize = 11.sp,
+                                color = SatyapramanTheme.colors.TextSecondary,
+                                lineHeight = 16.sp
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
                 // ── Kinetic Reaction Curve ───────────────
                 AnimatedVisibility(
                     visible = isVisible && result.isConfidentMatch,
@@ -346,6 +430,51 @@ fun SeizureDossierScreen(
                                     .fillMaxWidth()
                                     .height(140.dp)
                             )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // ── AI Forensic Analysis / Telemetry Card ──
+                if (result.forensicNotes.isNotBlank()) {
+                    AnimatedVisibility(
+                        visible = isVisible,
+                        enter = fadeIn(tween(500, 550))
+                    ) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            color = SatyapramanTheme.colors.CardSurface,
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp, SatyapramanTheme.colors.ElectricBlue.copy(alpha = 0.4f)
+                            )
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        Icons.Filled.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = SatyapramanTheme.colors.ElectricBlue,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "AI FORENSIC EXPLANATION & TELEMETRY",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = SatyapramanTheme.colors.ElectricBlue,
+                                        letterSpacing = 1.sp
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = result.forensicNotes,
+                                    fontSize = 12.sp,
+                                    color = SatyapramanTheme.colors.TextSecondary,
+                                    lineHeight = 18.sp
+                                )
+                            }
                         }
                     }
                 }

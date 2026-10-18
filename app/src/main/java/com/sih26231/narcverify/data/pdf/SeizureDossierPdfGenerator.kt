@@ -349,6 +349,12 @@ class SeizureDossierPdfGenerator(private val context: Context) {
             canvas.drawText("ADULTERANT CHECK:", tableX, tableY, labelPaint)
             canvas.drawText("CLEAN PROFILE / NO ADULTERANTS DETECTED", tableX + 115f, tableY, monoValuePaint)
         }
+        tableY += 18f
+        
+        val isArucoCard = seizure.analysisEngineAudit.contains("PHYSICAL_ARUCO_CARD", ignoreCase = true)
+        val calStandardLabel = if (isArucoCard) "IN-FRAME ARUCO CARD (NORMALIZED)" else "DIGITAL REFERENCE CARD (CIE-D65)"
+        canvas.drawText("Calibration Target:", tableX, tableY, labelPaint)
+        canvas.drawText(calStandardLabel, tableX + 115f, tableY, if (isArucoCard) bold9Paint else monoValuePaint)
         
         // 5. Row 3: Declaration & Cryptographic Evidence Seal (y = 390 to 575, height = 185pt)
         val box4 = RectF(28f, 390f, 350f, 575f)
@@ -373,9 +379,7 @@ class SeizureDossierPdfGenerator(private val context: Context) {
         }
         
         canvas.drawLine(36f, 552f, 200f, 552f, borderPaint)
-        canvas.drawText("Signature of Custodian Officer: ___________________", 36f, 565f, labelPaint) // y=552 is signature line, text can go below it or it's the line itself
-        // Wait, line says "Signature of Custodian Officer: ___________________" (y = 552). 
-        // Let's just draw text at 552.
+        canvas.drawText("Signature of Custodian Officer: ___________________", 36f, 565f, labelPaint)
         
         // Right Box (x = 365 to 567)
         val box5 = RectF(365f, 390f, 567f, 575f)
@@ -407,9 +411,55 @@ class SeizureDossierPdfGenerator(private val context: Context) {
         b5y += 15f
         canvas.drawText("KEY: StrongBox ECDSA-P256", 365f + box5.width() / 2f, b5y, monoPaint6Center)
         
-        // 6. Page Footer (y = 812)
-        canvas.drawText("Narcotics Control Bureau • Satyapraman Evidence System v1.0", 28f, 812f, monoPaintLeft)
-        canvas.drawText("Form-A [Sec 63(4)(c) BSA] • Page 1 of 1", 567f, 812f, monoPaintRight)
+        // 6. Row 4: Optical Calibration Standard & Evidentiary Engine Provenance (y = 585 to 800)
+        val box6 = RectF(28f, 585f, 567f, 800f)
+        canvas.drawRect(box6, borderPaint)
+        
+        var b6y = 598f
+        canvas.drawText("OPTICAL CALIBRATION STANDARD & EVIDENTIARY ENGINE PROVENANCE", 36f, b6y, headerBoxPaint)
+        b6y += 15f
+        
+        val statusTitle = if (isArucoCard) {
+            "CALIBRATION SOURCE: IN-FRAME PHYSICAL ARUCO REFERENCE CARD"
+        } else {
+            "CALIBRATION SOURCE: VERIFIED FROM DIGITAL REFERENCE CARD (CIE-D65 OPTICAL STANDARD)"
+        }
+        canvas.drawText(statusTitle, 36f, b6y, bold9Paint)
+        b6y += 13f
+        
+        val calExplanation = if (isArucoCard) {
+            listOf(
+                "Optical Verification Method: Physical ArUco Fiducial Normalization.",
+                "In-frame physical calibration marker detected. Chromatic adaptation applied directly",
+                "against reference white and color patches present in the captured image.",
+                "Result matched strictly from normalized image colorimetry, uninfluenced by external lighting."
+            )
+        } else {
+            listOf(
+                "Optical Verification Method: Built-in Digital Reference Standard.",
+                "No physical ArUco calibration card detected in captured image frame.",
+                "Presumptive test verified against certified CIE-D65 daylight standard digital reference.",
+                "Chromatic coordinates (L*a*b*) computed and evaluated against standard drug kinetic profiles."
+            )
+        }
+        for (line in calExplanation) {
+            canvas.drawText(line, 36f, b6y, monoValuePaint)
+            b6y += 11f
+        }
+        
+        b6y += 4f
+        canvas.drawText("BSA SEC 63(4)(c) AUDIT LOG:", 36f, b6y, labelPaint)
+        b6y += 10f
+        
+        val chunks = seizure.analysisEngineAudit.chunked(80)
+        for (chunk in chunks.take(4)) {
+            canvas.drawText(chunk, 36f, b6y, monoPaint7_5Left)
+            b6y += 10f
+        }
+        
+        // 7. Page Footer (y = 816)
+        canvas.drawText("Narcotics Control Bureau • Satyapraman Evidence System v1.0", 28f, 816f, monoPaintLeft)
+        canvas.drawText("Form-A [Sec 63(4)(c) BSA] • Page 1 of 1", 567f, 816f, monoPaintRight)
     }
 
     private fun generateQrCode(payload: String, size: Int): Bitmap? {

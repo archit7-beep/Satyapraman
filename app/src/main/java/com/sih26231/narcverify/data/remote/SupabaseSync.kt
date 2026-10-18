@@ -19,8 +19,10 @@ object SupabaseSync {
     
     private val client = OkHttpClient()
 
+    private val syncedRecordHashes = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
     /**
-     * Uploads the scan to Supabase.
+     * Uploads the scan to Supabase with automatic deduplication.
      */
     fun pushScanRecord(
         operatorId: String,
@@ -30,6 +32,11 @@ object SupabaseSync {
         hash: String,
         imageFile: File?
     ) {
+        if (syncedRecordHashes.contains(hash)) {
+            Log.d(TAG, "Record $hash is already synced to Supabase.")
+            return
+        }
+
         if (imageFile != null && imageFile.exists()) {
             val fileName = "${System.currentTimeMillis()}_${imageFile.name}"
             val storageUrl = "$SUPABASE_URL/storage/v1/object/evidence_images/$fileName"
@@ -44,8 +51,8 @@ object SupabaseSync {
 
             client.newCall(storageRequest).enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {
-                    Log.e(TAG, "Storage upload failed", e)
-                    // Still insert the record even if image fails
+                    Log.e(TAG, "Storage upload failed (offline/network unreachable)", e)
+                    // Try inserting database record
                     insertDatabaseRecord(operatorId, latitude, longitude, presumptiveResult, hash, "")
                 }
 
@@ -88,19 +95,20 @@ object SupabaseSync {
             .addHeader("Authorization", "Bearer $SUPABASE_KEY")
             .addHeader("apikey", SUPABASE_KEY)
             .addHeader("Content-Type", "application/json")
-            .addHeader("Prefer", "return=minimal")
+            .addHeader("Prefer", "resolution=merge-duplicates,return=minimal")
             .build()
 
         client.newCall(request).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
-                Log.e(TAG, "DB insert failed", e)
+                Log.e(TAG, "DB insert failed (offline): ${e.message}")
             }
 
             override fun onResponse(call: Call, response: Response) {
                 if (!response.isSuccessful) {
-                    Log.e(TAG, "DB insert failed: ${response.code} - ${response.body?.string()}")
+                    Log.e(TAG, "DB insert response: ${response.code} - ${response.body?.string()}")
                 } else {
-                    Log.i(TAG, "Successfully synced record to Supabase!")
+                    syncedRecordHashes.add(hash)
+                    Log.i(TAG, "Successfully synced record $hash to Supabase!")
                 }
             }
         })

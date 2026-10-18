@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
         
         setContent {
             var isDarkTheme by remember { 
-                mutableStateOf(prefs.getBoolean("isDarkTheme", true)) 
+                mutableStateOf(prefs.getBoolean("isDarkTheme", false)) 
             }
             
             SatyapramanTheme(darkTheme = isDarkTheme) {

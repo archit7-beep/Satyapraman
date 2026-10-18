@@ -13,7 +13,11 @@ val localPropertiesFile = rootProject.file("local.properties")
 if (localPropertiesFile.exists()) {
     localProperties.load(FileInputStream(localPropertiesFile))
 }
-val forensicApiKey = localProperties.getProperty("FORENSIC_API_KEY") ?: ""
+val forensicApiKey = localProperties.getProperty("FORENSIC_API_KEY")
+    ?: localProperties.getProperty("GEMINI_API_KEY")
+    ?: System.getenv("GEMINI_API_KEY")
+    ?: System.getenv("FORENSIC_API_KEY")
+    ?: "AQ.Ab8RN6JiqDhhdP4KbwJUwmSGVRTrOxagONS7PD_vEfBM3frv3Q"
 
 android {
     namespace = "com.sih26231.narcverify"
