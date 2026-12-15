@@ -1,30 +1,48 @@
+# Android / Gradle / Kotlin
 *.iml
-.gradle
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-build/
-app/build/
-/build
-/captures
-.externalNativeBuild
-.cxx
+.gradle/
+.kotlin/
+.idea/
 local.properties
+android/.gradle/
+android/.kotlin/
+android/.idea/
+android/local.properties
+android/build/
+android/app/build/
+android/captures/
+android/.externalNativeBuild/
+android/.cxx/
+*.apk
+!web/public/satyapraman-release.apk
+*.ap_
+*.aab
+*.dex
+*.class
 
-# Next.js / Node
-node_modules
-.next
-out
+# Web / Next.js / Node.js
+node_modules/
+web/node_modules/
+web/.next/
+web/out/
+web/.vercel/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment & Secrets
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
-satyapraman-web/node_modules/
-satyapraman-web/.next/
-satyapraman-web/out/
+.env.*
+!.env.example
+
+# Logs & OS Artifacts
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+web/AGENTS.md
+web/CLAUDE.md
